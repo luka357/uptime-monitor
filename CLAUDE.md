@@ -12,7 +12,10 @@ Django + DRF, PostgreSQL (Neon), Cloudflare Worker cron as the scheduler, Telegr
 ## How we work
 - Small steps, one feature per branch.
 - Explain every terminal command before or while running it.
-- Luka writes the interesting logic; Claude sets up structure and explains.
+- Claude Code writes the code in the terminal while Luka watches. Before writing, say in one or two sentences what the next piece does and why.
+- Before each commit, Luka explains the new code back in his own words. Correct anything he gets wrong, then commit.
+- Now and then (about once per feature), leave one small function or a few lines for Luka to type himself, with a hint, and review what he writes.
+- Point to a good docs page or tutorial when a topic is important for his career (for example HTTP status codes, the Django ORM).
 - Luka must be able to explain every file in the project.
 - Never commit secrets (.env, tokens). Use environment variables.
 
