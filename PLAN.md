@@ -33,7 +33,7 @@ Budget is **zero**: free tiers only, no credit card.
 | Backend hosting | **Render** free web service (deploy from GitHub, Dockerfile) | Sleeps after 15 min without traffic, ~1 min to wake. 750 free hours/month = one always-on service |
 | Scheduler for checks | **Cloudflare Workers** Cron Trigger (free plan), every 5 min | A ~15-line JavaScript Worker that calls Django's `/api/run-checks/` endpoint with a secret token. Django does the checking, saving and alerting in Python. The 5-min call also keeps the Render service awake. Free plan: 5 cron triggers per account |
 | Frontend | React (Vite), deployed as a **Render static site** | Static sites are free and never sleep |
-| Alerts | Telegram Bot API | Free |
+| Alerts | **Discord** webhook | Free. A webhook URL is a secret: anyone who has it can post to the channel, so keep it in an environment variable |
 | LLM + embeddings (Projects B, C) | Google Gemini API, free tier | Already used in Spotly. Keep all AI calls in one module so the provider can be swapped |
 | Vector search (Project B) | pgvector on Neon (a separate Neon project) | No separate vector database needed |
 | Tests + CI | pytest + GitHub Actions | Free for public repos |
@@ -48,7 +48,7 @@ Free-tier limits change. Recheck the provider's pricing page before deploying.
 
 ## The 3 projects
 
-- **A. Uptime Monitor** (Weeks 1–3): Django/DRF + React, checks Spotly every few minutes, Telegram alerts, dashboard, deployed.
+- **A. Uptime Monitor** (Weeks 1–3): Django/DRF + React, checks Spotly every few minutes, Discord alerts, dashboard, deployed.
 - **B. Document Q&A (RAG)** (Weeks 4–6): upload documents, ask questions, answers cite sources, measured with a test set.
 - **C. Spotly AI evaluation** (Week 7): Spotly already uses an AI model. Build a test set and a Python script that checks its answers, and fix the known problem of mixing facts between places.
 
@@ -71,7 +71,7 @@ Free-tier limits change. Recheck the provider's pricing page before deploying.
 - [ ] Job track: update CV + LinkedIn headline/about
 
 ### Week 2 (7 Dec): Alerts, dashboard, Docker
-- [ ] Telegram "down" / "recovered" alerts with no repeat spam
+- [ ] Discord "down" / "recovered" alerts with no repeat spam
 - [ ] React dashboard: current status + timeline of checks
 - [ ] Docker + docker-compose with local PostgreSQL, secrets in environment variables
 - [ ] Job track: **start applying, 3 per week from now on**

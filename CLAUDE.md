@@ -1,10 +1,10 @@
 # Uptime Monitor
 
 ## What this project is
-A service that checks Spotly (and later other URLs) every few minutes, records up/down status and response time, sends Telegram alerts when a site goes down or recovers, and shows history on a dashboard.
+A service that checks Spotly (and later other URLs) every few minutes, records up/down status and response time, sends Discord alerts when a site goes down or recovers, and shows history on a dashboard.
 
 ## Stack
-Django + DRF, PostgreSQL (Neon), Cloudflare Worker cron as the scheduler, Telegram bot, React dashboard, Docker, GitHub Actions. Hosting on Render. Free tiers only; no Celery or Redis. Full details in PLAN.md under "Stack and hosting".
+Django + DRF, PostgreSQL (Neon), Cloudflare Worker cron as the scheduler, Discord webhook, React dashboard, Docker, GitHub Actions. Hosting on Render. Free tiers only; no Celery or Redis. Full details in PLAN.md under "Stack and hosting".
 
 ## Environment
 - Packages: this project uses uv. Install with `uv pip install <name>`, then `uv pip freeze > requirements.txt`. Plain `pip` is not available in the virtual environment.
