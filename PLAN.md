@@ -41,7 +41,7 @@ If a week is lost to work or exams, **do not double up**. Move the unchecked box
 - [ ] Commit on a feature branch, open a pull request to yourself
 
 ### Week 2 (7 Dec) — Checks that run
-- [ ] A function that pings Spotly, records status + response time
+- [x] A function that pings Spotly, records status + response time
 - [ ] Run it on a schedule (Celery + Redis, or a simple scheduler to start)
 - [ ] API endpoints to list results and current status
 - [ ] First tests with pytest (at least 5 meaningful ones)
