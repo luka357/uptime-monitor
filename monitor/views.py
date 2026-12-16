@@ -1,6 +1,9 @@
 import os
 import secrets
+from datetime import timedelta
 
+from django.db.models import Count, Q
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
@@ -23,6 +26,37 @@ class SiteViewSet(viewsets.ReadOnlyModelViewSet):
         page = self.paginate_queryset(site.checks.all())
         serializer = CheckSerializer(page, many=True)
         return self.get_paginated_response(serializer.data)
+
+    @action(detail=True, url_path="status")
+    def site_status(self, request, pk=None):
+        """GET /api/sites/<id>/status/?days=1: latest check + uptime % over the period."""
+        site = self.get_object()
+        try:
+            days = int(request.query_params.get("days", 1))
+        except ValueError:
+            days = 0  # not a number: falls into the 400 below
+        if not 1 <= days <= 30:
+            return Response(
+                {"detail": "days must be a whole number from 1 to 30."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        since = timezone.now() - timedelta(days=days)
+        # One SQL query counts both: all checks, and only the "up" ones.
+        stats = site.checks.filter(checked_at__gte=since).aggregate(
+            total=Count("id"),
+            up=Count("id", filter=Q(is_up=True)),
+        )
+        # None (not 0 or 100) when there's no data yet: we don't know.
+        uptime = round(stats["up"] / stats["total"] * 100, 2) if stats["total"] else None
+        latest = site.checks.first()  # Meta.ordering is newest first
+
+        return Response({
+            "days": days,
+            "latest": CheckSerializer(latest).data if latest else None,
+            "uptime_percent": uptime,
+            "checks_counted": stats["total"],
+        })
 
 
 def token_is_valid(request):

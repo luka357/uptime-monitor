@@ -71,6 +71,49 @@ def test_site_checks_are_paginated(client, site):
     assert data["next"] is not None
 
 
+# --- GET /api/sites/<id>/status/ ---
+
+
+def test_status_uptime_counts_only_last_24_hours(client, site):
+    make_check(site, minutes_ago=50, is_up=True)
+    make_check(site, minutes_ago=40, is_up=False)
+    make_check(site, minutes_ago=30, is_up=True)
+    newest = make_check(site, minutes_ago=5, is_up=True)
+    make_check(site, minutes_ago=60 * 48, is_up=False)  # 2 days old: not counted
+
+    data = client.get(f"/api/sites/{site.pk}/status/").json()
+
+    assert data["days"] == 1
+    assert data["checks_counted"] == 4
+    assert data["uptime_percent"] == 75.0  # 3 up out of 4
+    assert data["latest"]["id"] == newest.pk
+
+
+def test_status_with_days_param_counts_older_checks(client, site):
+    make_check(site, minutes_ago=5, is_up=True)
+    make_check(site, minutes_ago=60 * 48, is_up=False)
+
+    data = client.get(f"/api/sites/{site.pk}/status/?days=7").json()
+
+    assert data["checks_counted"] == 2
+    assert data["uptime_percent"] == 50.0
+
+
+def test_status_with_no_checks_is_unknown_not_zero(client, site):
+    data = client.get(f"/api/sites/{site.pk}/status/").json()
+
+    assert data["uptime_percent"] is None
+    assert data["latest"] is None
+    assert data["checks_counted"] == 0
+
+
+@pytest.mark.parametrize("days", ["abc", "0", "31", "-1"])
+def test_status_rejects_bad_days(client, site, days):
+    response = client.get(f"/api/sites/{site.pk}/status/?days={days}")
+
+    assert response.status_code == 400
+
+
 # --- POST /api/run-checks/ ---
 
 
