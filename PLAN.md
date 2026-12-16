@@ -1,8 +1,8 @@
-# PLAN.md — Junior Developer → AI-capable Full-Stack Engineer
+# PLAN.md: Junior Developer → AI-capable Full-Stack Engineer
 
 **Goal:** get hired (Georgia + remote) as a junior backend/full-stack developer who can build and evaluate AI features.
-**Start:** Mon 30 Nov 2026 · **Length:** 16 weeks (to ~mid-March 2027) · **Budget:** ~15–18 focused hours/week
-**Rule:** quality over quantity. 3 flagship projects, deployed and explained well, beat 20 half-finished ones.
+**Start:** Mon 30 Nov 2026 · **Length:** 8 weeks + 1 buffer week (to end of January 2027) · **Budget:** ~20 focused hours/week
+**Rule:** quality over quantity. 3 deployed projects Luka can fully explain beat many unfinished ones.
 
 ---
 
@@ -12,137 +12,127 @@
 2. **Work:** small steps, one feature per branch.
 3. **End:** update PROGRESS.md, tick boxes in this file, `git commit`.
 
-## Weekly rhythm (4 free days)
+## Weekly rhythm (4 free days, ~20 h)
 
 | Block | Hours | Use |
 |---|---|---|
-| Deep build 1 | 5 | Flagship project work |
-| Deep build 2 | 5 | Flagship project work or the week's learning topic |
-| Learning/practice | 3 | Docs, tutorials, small exercises, 2–3 easy algorithm problems |
-| Write-up + job track | 2–3 | README, LinkedIn post, applications (from Week 8) |
+| Build | 12 | Current project |
+| Learn | 4 | The week's new topic + 2–3 easy algorithm problems |
+| Job track | 4 | Applications, CV/LinkedIn, one write-up per finished project |
 
-If a week is lost to work or exams, **do not double up**. Move the unchecked boxes to the next week.
+A lost week (shifts, exams, holidays) uses the buffer week. Don't double up.
 
-## The 3 flagship projects
+## Stack and hosting (DECIDED: do not change without updating this file)
 
-- **A. Spotly Uptime Monitor** — Django/DRF + React, checks every few minutes, Telegram alerts, timeline dashboard, deployed. Shows: backend, background jobs, deployment, monitoring.
-- **B. Document Q&A (RAG)** — upload documents, ask questions, answers cite sources. Shows: LLM API, embeddings, vector search, evaluation.
-- **C. Spotly AI upgrade** — LLM-powered "where should I go right now?" with structured output + a test set measuring quality. Shows: AI feature in a real product, evaluation.
+Budget is **zero**: free tiers only, no credit card.
 
----
+| Part | Choice | Why / limits to know |
+|---|---|---|
+| Backend | Python, Django + Django REST Framework | Luka already knows it |
+| Database | **Neon** PostgreSQL (free plan) | 1 GB per project, no expiry, pgvector included. Not Render Postgres: free Render databases expire after 30 days |
+| Backend hosting | **Render** free web service (deploy from GitHub, Dockerfile) | Sleeps after 15 min without traffic, ~1 min to wake. 750 free hours/month = one always-on service |
+| Scheduler for checks | **Cloudflare Workers** Cron Trigger (free plan), every 5 min | A ~15-line JavaScript Worker that calls Django's `/api/run-checks/` endpoint with a secret token. Django does the checking, saving and alerting in Python. The 5-min call also keeps the Render service awake. Free plan: 5 cron triggers per account |
+| Frontend | React (Vite), deployed as a **Render static site** | Static sites are free and never sleep |
+| Alerts | **Discord** webhook | Free. A webhook URL is a secret: anyone who has it can post to the channel, so keep it in an environment variable |
+| LLM + embeddings (Projects B, C) | Google Gemini API, free tier | Already used in Spotly. Keep all AI calls in one module so the provider can be swapped |
+| Vector search (Project B) | pgvector on Neon (a separate Neon project) | No separate vector database needed |
+| Tests + CI | pytest + GitHub Actions | Free for public repos |
+| Local dev | Docker + docker-compose (Django + local Postgres) | Same setup as production |
+| Secrets | Environment variables on Render / Cloudflare; `.env` locally, listed in `.gitignore` | Never commit tokens |
 
-## Phase 1 — Real fundamentals (Weeks 1–6)
+**Do not use for these projects:** Celery or Redis (no free always-on worker needed), Render Postgres (expires), Vercel for Django (poor fit for Django, and its free cron is too infrequent), any paid plan.
 
-### Week 1 (30 Nov) — Setup + monitor skeleton
-- [ ] Create project repo for Project A with README, CLAUDE.md, PROGRESS.md, PLAN.md
-- [ ] Scope Project A on one page: what is in v1, what is not
-- [ ] Django project + DRF: `Target` and `CheckResult` models, migrations, admin
-- [ ] Rebuild the Django/DRF flow from a blank folder **without copying** from old projects
-- [ ] Commit on a feature branch, open a pull request to yourself
+**Project B note:** its Render service is allowed to sleep (no pings), so only Project A uses the always-on hours.
 
-### Week 2 (7 Dec) — Checks that run
-- [x] A function that pings Spotly, records status + response time
-- [ ] Run it on a schedule (Celery + Redis, or a simple scheduler to start)
-- [ ] API endpoints to list results and current status
-- [ ] First tests with pytest (at least 5 meaningful ones)
+Free-tier limits change. Recheck the provider's pricing page before deploying.
 
-### Week 3 (14 Dec) — Telegram alerts + React dashboard
-- [ ] Telegram bot sends "down" and "recovered" alerts (no duplicate spam)
-- [ ] React dashboard: current status + timeline of recent checks
-- [ ] Handle errors and timeouts properly
+## The 3 projects
 
-### Week 4 (21 Dec) — Docker + PostgreSQL
-- [ ] Dockerfile + docker-compose (app, database, worker)
-- [ ] Move from SQLite to PostgreSQL
-- [ ] Environment variables for secrets; none committed to Git
-- [ ] Learn what each Docker command does as you run it
-
-### Week 5 (28 Dec) — Deploy
-- [ ] Deploy Project A to one cloud provider (pick one, stay with it)
-- [ ] Live URL + HTTPS; monitor is really watching Spotly
-- [ ] Basic CI: tests run automatically on every push (GitHub Actions)
-
-### Week 6 (4 Jan) — Polish Project A
-- [ ] README: demo GIF, architecture diagram, setup steps, "what went wrong and how I fixed it"
-- [ ] You can explain every file in the project out loud (record yourself once)
-- [ ] LinkedIn post #1: Project A write-up
-- [ ] GitHub profile: pin Project A, clean old repos
+- **A. Uptime Monitor** (Weeks 1–3): Django/DRF + React, checks Spotly every few minutes, Discord alerts, dashboard, deployed.
+- **B. Document Q&A (RAG)** (Weeks 4–6): upload documents, ask questions, answers cite sources, measured with a test set.
+- **C. Spotly AI evaluation** (Week 7): Spotly already uses an AI model. Build a test set and a Python script that checks its answers, and fix the known problem of mixing facts between places.
 
 ---
 
-## Phase 2 — The AI layer (Weeks 7–13)
+## Week 0 (25–29 Nov): DONE
+- [x] Repo created, local Git identity set
+- [x] PLAN.md, CLAUDE.md, PROGRESS.md added, first commit
+- [x] Push to GitHub (sign-in fix pending)
 
-### Week 7 (11 Jan) — LLM API basics
-- [ ] Call an LLM API from your Django backend
-- [ ] Structured JSON output validated with Pydantic
-- [ ] Tool calling: one simple example that works
-- [ ] Handle API errors, retries, cost limits
+## Project A: Uptime Monitor
 
-### Week 8 (18 Jan) — Embeddings + search · **job search starts**
-- [ ] Understand embeddings, chunking, similarity search (write it in your own words)
-- [ ] Postgres + pgvector set up
-- [ ] Ingest a few documents and retrieve relevant chunks
-- [ ] Update CV and LinkedIn; apply to 3 jobs this week (even if not ready)
+### Week 1 (30 Nov): Backend that checks
+- [x] Fix GitHub sign-in, push the repo
+- [x] Django + DRF: `Site` and `Check` models, migrations, admin
+- [x] Check function: request the URL, store status code + response time
+- [x] `/api/run-checks/` endpoint protected by a secret token (locally, trigger it by hand or with a management command)
+- [x] API: current status, list of results, uptime %
+- [x] 5+ pytest tests
+- [ ] Job track: update CV + LinkedIn headline/about
 
-### Week 9 (25 Jan) — Project B: RAG app
-- [ ] Upload documents → chunk → embed → store
-- [ ] Ask a question → retrieve → answer with source citations
+### Week 2 (7 Dec): Alerts, dashboard, Docker
+- [ ] Discord "down" / "recovered" alerts with no repeat spam
+- [ ] React dashboard: current status + timeline of checks
+- [ ] Docker + docker-compose with local PostgreSQL, secrets in environment variables
+- [ ] Job track: **start applying, 3 per week from now on**
+
+### Week 3 (14 Dec): Deploy and finish
+- [ ] Create Neon database; deploy Django to Render; deploy React as a Render static site
+- [ ] Cloudflare Worker cron calls `/api/run-checks/` every 5 minutes; confirm checks arrive
+- [ ] GitHub Actions: tests run on every push
+- [ ] README: demo GIF, architecture diagram, setup, "what broke and how I fixed it"
+- [ ] Record a 2-minute spoken explanation of the project
+- [ ] LinkedIn post #1, pin the repo
+
+## Project B: Document Q&A (RAG)
+
+### Week 4 (21 Dec): LLM + embeddings basics
+- [ ] Call an LLM API from Django; structured JSON output validated with Pydantic
+- [ ] One working tool-calling example; error handling and cost limits
+- [ ] Embeddings + pgvector on Neon: store chunks and retrieve relevant ones
+- [ ] Apply to 3 jobs
+
+### Week 5 (28 Dec, New Year week; lighter): Build the app
+- [ ] Upload → chunk → embed → store
+- [ ] Question → retrieve → answer with source citations
 - [ ] Simple React front end
+- [ ] Apply to 3 jobs if possible
+
+### Week 6 (4 Jan, includes 7 Jan holiday): Evaluate, deploy, write up
+- [ ] 20–30 test questions with known answers + a scoring script
+- [ ] Change one thing (chunk size, prompt, or model) and measure the effect
+- [ ] Deploy (Render + Neon, same pattern as Project A); README with architecture and evaluation results
+- [ ] LinkedIn post #2
 - [ ] Apply to 3 jobs
 
-### Week 10 (1 Feb) — Evaluate it
-- [ ] Write 20–30 test questions with known correct answers
-- [ ] Script that scores answers (right/wrong, source correct)
-- [ ] Change one thing (chunk size, prompt, model) and **measure** whether it helped
-- [ ] Apply to 3 jobs
+## Project C: Spotly AI evaluation
 
-### Week 11 (8 Feb) — Deploy + polish Project B
-- [ ] Deploy Project B; reuse what you learned in Week 5
-- [ ] README with architecture diagram and the evaluation results
-- [ ] LinkedIn post #2: what the evaluation taught you
-- [ ] Apply to 3 jobs
-
-### Week 12 (15 Feb) — Project C: AI inside Spotly
-- [ ] LLM-powered place recommendation with structured output
-- [ ] Fallback if the model fails or returns nonsense
-- [ ] Small test set measuring recommendation quality
-- [ ] Apply to 3 jobs
-
-### Week 13 (22 Feb) — Finish C + security basics
-- [ ] Deploy and write up Project C
-- [ ] Review all 3 projects for: leaked secrets, missing input validation, no auth on sensitive endpoints
+### Week 7 (11 Jan)
+- [ ] 20+ test requests (mood, occasion, weather) with what a good answer must contain
+- [ ] Python script that calls Spotly and checks: valid place IDs, open now, facts match the place's data
+- [ ] Fix at least one failure it finds (e.g. facts mixed between places) and show before/after numbers
 - [ ] LinkedIn post #3
 - [ ] Apply to 3 jobs
 
----
+## Interview-ready
 
-## Phase 3 — Interview-ready (Weeks 14–16)
-
-### Week 14 (1 Mar) — Explain your work
+### Week 8 (18 Jan)
 - [ ] 2-minute spoken summary of each project (what, why, hardest bug, what you'd change)
 - [ ] 10 common backend questions answered aloud (REST, SQL joins, indexes, auth, Git, Docker)
-- [ ] Mock interview with a friend or cousin Guja
+- [ ] Mock interview with someone who programs
+- [ ] Review: applications sent, replies, interviews; decide the next focus
 
-### Week 15 (8 Mar) — Gaps
-- [ ] List the 5 questions you could not answer in interviews/mocks; study each properly
-- [ ] Algorithm practice: easy problems on arrays, strings, hash maps
-- [ ] Apply to 5 jobs
-
-### Week 16 (15 Mar) — Review and decide
-- [ ] Count: applications sent, replies, interviews. What is the pattern?
-- [ ] Decide next 8 weeks: another flagship, TypeScript, cloud certification, or open-source contributions
-- [ ] Update this plan
+### Week 9 (25 Jan): Buffer
+- [ ] Catch up on anything unchecked; otherwise extra applications and gap study
 
 ---
 
 ## Always-on habits
 
-- Every project: you must be able to explain every file. If AI wrote it, read it until you can.
-- One LinkedIn post per finished project, written about what you learned and what broke.
+- Be able to explain every file. If AI wrote it, read it until you can.
 - Never commit secrets. Never leave a deployed project without a README.
-- Applications: aim for 3–5 a week from Week 8. Tailor each to the job's stack.
-- Local market: also look at Georgian companies' direct career pages and local developer communities, not only job boards. Remote: focus on roles that list Python/Django/LLM APIs.
+- From Week 2: 3–5 applications a week, each tailored to the job's stack. Check Georgian companies' own career pages, not only job boards.
 
 ## Later (not now)
 
-TypeScript, Next.js, Kubernetes, fine-tuning models. Useful, but none are needed for the first offer.
+TypeScript, Next.js, Kubernetes, fine-tuning models.

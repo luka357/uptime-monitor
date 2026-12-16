@@ -1,0 +1,159 @@
+from datetime import timedelta
+from unittest.mock import Mock, patch
+
+import pytest
+from django.utils import timezone
+
+from monitor.models import Check, Site
+
+TOKEN = "test-token"
+
+
+@pytest.fixture
+def site(db):
+    """A saved Site that each test can use. `db` gives the test a fresh database."""
+    return Site.objects.create(name="Spotly", url="https://example.com/")
+
+
+@pytest.fixture
+def token(monkeypatch):
+    """Set RUN_CHECKS_TOKEN for one test only; pytest removes it afterwards."""
+    monkeypatch.setenv("RUN_CHECKS_TOKEN", TOKEN)
+
+
+def make_check(site, minutes_ago, is_up=True):
+    """Save a Check with a fixed time, so 'newest first' doesn't depend on timing."""
+    check = Check.objects.create(site=site, is_up=is_up, status_code=200, response_time_ms=100)
+    # checked_at uses auto_now_add, so create() ignores a value; update() sets it.
+    Check.objects.filter(pk=check.pk).update(checked_at=timezone.now() - timedelta(minutes=minutes_ago))
+    return check
+
+
+# --- GET /api/sites/ and /api/sites/<id>/checks/ ---
+
+
+def test_sites_list_returns_sites(client, site):
+    response = client.get("/api/sites/")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["count"] == 1
+    assert data["results"][0]["name"] == "Spotly"
+
+
+def test_site_checks_are_newest_first_and_only_for_that_site(client, site):
+    old = make_check(site, minutes_ago=10)
+    new = make_check(site, minutes_ago=1)
+    other_site = Site.objects.create(name="Other", url="https://other.example.com/")
+    make_check(other_site, minutes_ago=5)
+
+    response = client.get(f"/api/sites/{site.pk}/checks/")
+
+    assert response.status_code == 200
+    ids = [c["id"] for c in response.json()["results"]]
+    assert ids == [new.pk, old.pk]
+
+
+def test_site_checks_404_for_unknown_site(client, db):
+    response = client.get("/api/sites/999/checks/")
+
+    assert response.status_code == 404
+
+
+def test_site_checks_are_paginated(client, site):
+    for i in range(51):
+        make_check(site, minutes_ago=i)
+
+    data = client.get(f"/api/sites/{site.pk}/checks/").json()
+
+    assert data["count"] == 51
+    assert len(data["results"]) == 50
+    assert data["next"] is not None
+
+
+# --- GET /api/sites/<id>/status/ ---
+
+
+def test_status_uptime_counts_only_last_24_hours(client, site):
+    make_check(site, minutes_ago=50, is_up=True)
+    make_check(site, minutes_ago=40, is_up=False)
+    make_check(site, minutes_ago=30, is_up=True)
+    newest = make_check(site, minutes_ago=5, is_up=True)
+    make_check(site, minutes_ago=60 * 48, is_up=False)  # 2 days old: not counted
+
+    data = client.get(f"/api/sites/{site.pk}/status/").json()
+
+    assert data["days"] == 1
+    assert data["checks_counted"] == 4
+    assert data["uptime_percent"] == 75.0  # 3 up out of 4
+    assert data["latest"]["id"] == newest.pk
+
+
+def test_status_with_days_param_counts_older_checks(client, site):
+    make_check(site, minutes_ago=5, is_up=True)
+    make_check(site, minutes_ago=60 * 48, is_up=False)
+
+    data = client.get(f"/api/sites/{site.pk}/status/?days=7").json()
+
+    assert data["checks_counted"] == 2
+    assert data["uptime_percent"] == 50.0
+
+
+def test_status_with_no_checks_is_unknown_not_zero(client, site):
+    data = client.get(f"/api/sites/{site.pk}/status/").json()
+
+    assert data["uptime_percent"] is None
+    assert data["latest"] is None
+    assert data["checks_counted"] == 0
+
+
+@pytest.mark.parametrize("days", ["abc", "0", "31", "-1"])
+def test_status_rejects_bad_days(client, site, days):
+    response = client.get(f"/api/sites/{site.pk}/status/?days={days}")
+
+    assert response.status_code == 400
+
+
+# --- POST /api/run-checks/ ---
+
+
+def test_run_checks_rejects_missing_token(client, site, token):
+    response = client.post("/api/run-checks/")
+
+    assert response.status_code == 401
+    assert Check.objects.count() == 0
+
+
+def test_run_checks_rejects_wrong_token(client, site, token):
+    response = client.post("/api/run-checks/", HTTP_AUTHORIZATION="Bearer wrong")
+
+    assert response.status_code == 401
+    assert Check.objects.count() == 0
+
+
+def test_run_checks_rejects_everyone_when_token_not_set(client, site, monkeypatch):
+    # The server forgot to set RUN_CHECKS_TOKEN: an empty token must NOT get in.
+    monkeypatch.delenv("RUN_CHECKS_TOKEN", raising=False)
+
+    response = client.post("/api/run-checks/", HTTP_AUTHORIZATION="Bearer ")
+
+    assert response.status_code == 401
+    assert Check.objects.count() == 0
+
+
+@patch("monitor.checks.requests.get")
+def test_run_checks_with_right_token_checks_sites(mock_get, client, site, token):
+    mock_get.return_value = Mock(status_code=200)
+
+    response = client.post("/api/run-checks/", HTTP_AUTHORIZATION=f"Bearer {TOKEN}")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["is_up"] is True
+    assert Check.objects.count() == 1
+
+
+def test_run_checks_does_not_allow_get(client, site, token):
+    response = client.get("/api/run-checks/", HTTP_AUTHORIZATION=f"Bearer {TOKEN}")
+
+    assert response.status_code == 405
