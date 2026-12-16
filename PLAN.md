@@ -57,17 +57,17 @@ Free-tier limits change. Recheck the provider's pricing page before deploying.
 ## Week 0 (25–29 Nov): DONE
 - [x] Repo created, local Git identity set
 - [x] PLAN.md, CLAUDE.md, PROGRESS.md added, first commit
-- [ ] Push to GitHub (sign-in fix pending)
+- [x] Push to GitHub (sign-in fix pending)
 
 ## Project A: Uptime Monitor
 
 ### Week 1 (30 Nov): Backend that checks
-- [ ] Fix GitHub sign-in, push the repo
-- [ ] Django + DRF: `Target` and `CheckResult` models, migrations, admin
-- [ ] Check function: request the URL, store status code + response time
-- [ ] `/api/run-checks/` endpoint protected by a secret token (locally, trigger it by hand or with a management command)
-- [ ] API: current status, list of results, uptime %
-- [ ] 5+ pytest tests
+- [x] Fix GitHub sign-in, push the repo
+- [x] Django + DRF: `Site` and `Check` models, migrations, admin
+- [x] Check function: request the URL, store status code + response time
+- [x] `/api/run-checks/` endpoint protected by a secret token (locally, trigger it by hand or with a management command)
+- [x] API: current status, list of results, uptime %
+- [x] 5+ pytest tests
 - [ ] Job track: update CV + LinkedIn headline/about
 
 ### Week 2 (7 Dec): Alerts, dashboard, Docker
