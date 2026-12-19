@@ -10,6 +10,38 @@ async function getJson(url) {
   return response.json()
 }
 
+// A row of bars, one per recent check: green = up, red = down. Oldest on the left.
+function Timeline({ siteId }) {
+  const [checks, setChecks] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    getJson(`/api/sites/${siteId}/checks/`)
+      // The API sends newest first; reverse so time runs left → right.
+      .then((data) => setChecks([...data.results].reverse()))
+      .catch((err) => setError(err.message))
+  }, [siteId])
+
+  if (error) return <p className="muted">Could not load history ({error})</p>
+  if (!checks) return <p className="muted">Loading history…</p>
+  if (checks.length === 0) return null
+
+  return (
+    <div className="timeline" aria-label={`Last ${checks.length} checks`}>
+      {checks.map((check) => (
+        <span
+          key={check.id}
+          className={`bar ${check.is_up ? 'bar-up' : 'bar-down'}`}
+          // title shows as a tooltip when you hover the bar.
+          title={`${new Date(check.checked_at).toLocaleString()}: ${
+            check.is_up ? `UP, ${check.response_time_ms} ms` : `DOWN, ${check.error}`
+          }`}
+        />
+      ))}
+    </div>
+  )
+}
+
 // One card: the current state of one site.
 function StatusCard({ site }) {
   const [status, setStatus] = useState(null) // the /status/ answer, once it arrives
@@ -47,6 +79,7 @@ function StatusCard({ site }) {
         Uptime ({status.days} day): {status.uptime_percent ?? '–'}
         {status.uptime_percent !== null && '%'}
       </p>
+      <Timeline siteId={site.id} />
     </div>
   )
 }

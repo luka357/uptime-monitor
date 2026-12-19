@@ -24,3 +24,19 @@ main {
   color: #888;
   font-size: 14px;
 }
+.timeline {
+  display: flex;
+  gap: 2px;
+  height: 32px;
+  margin-top: 12px;
+}
+.bar {
+  flex: 1; /* every bar gets the same width, filling the row */
+  border-radius: 2px;
+}
+.bar-up {
+  background: #1a9b54;
+}
+.bar-down {
+  background: #d64545;
+}
