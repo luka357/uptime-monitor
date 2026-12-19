@@ -157,3 +157,74 @@ def test_run_checks_does_not_allow_get(client, site, token):
     response = client.get("/api/run-checks/", HTTP_AUTHORIZATION=f"Bearer {TOKEN}")
 
     assert response.status_code == 405
+
+
+# --- GET /api/sites/<id>/history/ ---
+
+
+def make_check_at(site, when, is_up=True, ms=100):
+    """Save a Check at an exact time (when), with a given response time."""
+    check = Check.objects.create(
+        site=site, is_up=is_up, status_code=200 if is_up else 500,
+        response_time_ms=ms if is_up else None,
+    )
+    Check.objects.filter(pk=check.pk).update(checked_at=when)
+    return check
+
+
+def test_history_one_day_has_one_point_per_check_oldest_first(client, site):
+    now = timezone.now().replace(second=0, microsecond=0)
+    make_check_at(site, now - timedelta(minutes=5), ms=300)
+    make_check_at(site, now - timedelta(minutes=10), ms=200)
+    make_check_at(site, now - timedelta(days=2))  # too old for days=1
+    other_site = Site.objects.create(name="Other", url="https://other.example.com/")
+    make_check_at(other_site, now - timedelta(minutes=7))  # another site's check
+
+    data = client.get(f"/api/sites/{site.pk}/history/").json()
+
+    assert data["days"] == 1
+    assert data["bucket"] == "minute"
+    assert [p["avg_response_ms"] for p in data["points"]] == [200, 300]  # oldest first
+
+
+def test_history_groups_checks_into_hours_for_longer_ranges(client, site):
+    # Three checks inside the same hour, two days ago: one point.
+    hour = (timezone.now() - timedelta(days=2)).replace(minute=0, second=0, microsecond=0)
+    make_check_at(site, hour + timedelta(minutes=5), ms=100)
+    make_check_at(site, hour + timedelta(minutes=20), ms=300)
+    make_check_at(site, hour + timedelta(minutes=40), is_up=False)
+
+    data = client.get(f"/api/sites/{site.pk}/history/?days=7").json()
+
+    assert data["bucket"] == "hour"
+    assert len(data["points"]) == 1
+    point = data["points"][0]
+    assert point["checks"] == 3
+    assert point["down"] == 1
+    assert point["avg_response_ms"] == 200  # only the two up checks are averaged
+
+
+def test_history_all_down_bucket_has_no_average(client, site):
+    make_check_at(site, timezone.now() - timedelta(minutes=5), is_up=False)
+
+    point = client.get(f"/api/sites/{site.pk}/history/").json()["points"][0]
+
+    assert point["down"] == 1
+    assert point["avg_response_ms"] is None  # unknown, not 0
+
+
+def test_history_with_no_checks_is_empty(client, site):
+    data = client.get(f"/api/sites/{site.pk}/history/").json()
+
+    assert data["points"] == []
+
+
+@pytest.mark.parametrize("days", ["abc", "0", "31"])
+def test_history_rejects_bad_days(client, site, days):
+    response = client.get(f"/api/sites/{site.pk}/history/?days={days}")
+
+    assert response.status_code == 400
+
+
+def test_history_404_for_unknown_site(client, db):
+    assert client.get("/api/sites/999/history/").status_code == 404
