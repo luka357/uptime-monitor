@@ -1,122 +1,73 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+// Fetch a URL from our API and return the JSON. Throws if Django answers with an error.
+async function getJson(url) {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return response.json()
+}
 
+// One card: the current state of one site.
+function StatusCard({ site }) {
+  const [status, setStatus] = useState(null) // the /status/ answer, once it arrives
+  const [error, setError] = useState(null)
+
+  // Runs once when the card appears (and again if the site id changes).
+  useEffect(() => {
+    getJson(`/api/sites/${site.id}/status/`)
+      .then(setStatus)
+      .catch((err) => setError(err.message))
+  }, [site.id])
+
+  if (error) return <div className="card">{site.name}: could not load status ({error})</div>
+  if (!status) return <div className="card">{site.name}: loading…</div>
+
+  const latest = status.latest // null if the site has never been checked
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
+    <div className="card">
+      <h2>{site.name}</h2>
+      <a href={site.url}>{site.url}</a>
+      {latest ? (
+        <>
+          <p className={latest.is_up ? 'up' : 'down'}>{latest.is_up ? '🟢 UP' : '🔴 DOWN'}</p>
           <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+            {latest.is_up
+              ? `${latest.status_code} · ${latest.response_time_ms} ms`
+              : latest.error}
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          <p className="muted">Checked {new Date(latest.checked_at).toLocaleString()}</p>
+        </>
+      ) : (
+        <p className="muted">No checks yet</p>
+      )}
+      <p>
+        Uptime ({status.days} day): {status.uptime_percent ?? '–'}
+        {status.uptime_percent !== null && '%'}
+      </p>
+    </div>
   )
 }
 
-export default App
+export default function App() {
+  const [sites, setSites] = useState([])
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    getJson('/api/sites/')
+      .then((data) => setSites(data.results)) // the list is paginated: sites are in "results"
+      .catch((err) => setError(err.message))
+  }, [])
+
+  return (
+    <main>
+      <h1>Uptime Monitor</h1>
+      {error && <p className="down">Could not reach the API ({error}). Is Django running?</p>}
+      {sites.map((site) => (
+        <StatusCard key={site.id} site={site} />
+      ))}
+    </main>
+  )
+}
