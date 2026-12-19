@@ -1,6 +1,16 @@
 :root {
+  color-scheme: light dark; /* follow the visitor's system setting */
+  /* light-dark(light value, dark value) */
+  --bg: light-dark(#ffffff, #0e0f10);
+  --ink: light-dark(#111214, #ececec);
+  --muted: light-dark(#6b6f76, #9097a0);
+  --line: light-dark(#e3e5e8, #26292d);
+  --up: light-dark(#14894a, #3ddc84);
+  --down: light-dark(#d43c3c, #ff5c5c);
+  --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace;
   font-family: system-ui, sans-serif;
-  color-scheme: light dark;
+  background: var(--bg);
+  color: var(--ink);
 }
 body {
   margin: 0;

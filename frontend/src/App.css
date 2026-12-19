@@ -1,10 +1,13 @@
 main {
-  max-width: 640px;
+  max-width: 880px;
   margin: 0 auto;
   padding: 24px 16px;
 }
+a {
+  color: var(--muted);
+}
 .card {
-  border: 1px solid #8884;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 16px 20px;
   margin-bottom: 16px;
@@ -13,30 +16,63 @@ main {
   margin: 0 0 4px;
 }
 .up {
-  color: #1a9b54;
+  color: var(--up);
   font-weight: 600;
 }
 .down {
-  color: #d64545;
+  color: var(--down);
   font-weight: 600;
 }
 .muted {
-  color: #888;
+  color: var(--muted);
   font-size: 14px;
 }
-.timeline {
+
+/* --- Heartbeat chart --- */
+.heartbeat {
+  position: relative; /* the tooltip is placed inside this box */
+  margin-top: 16px;
+}
+.heartbeat svg {
+  display: block;
+}
+.hb-line {
+  stroke: var(--up);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.hb-dot {
+  fill: var(--up);
+}
+.hb-line.hb-down {
+  stroke: var(--down);
+}
+.hb-dot.hb-down {
+  fill: var(--down);
+}
+.hb-baseline {
+  stroke: var(--line);
+}
+.hb-cursor {
+  stroke: var(--muted);
+  stroke-dasharray: 2 3;
+}
+.hb-label {
+  fill: var(--muted);
+  font: 11px var(--mono);
+}
+.hb-tooltip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%); /* centre it on the hovered point */
   display: flex;
-  gap: 2px;
-  height: 32px;
-  margin-top: 12px;
-}
-.bar {
-  flex: 1; /* every bar gets the same width, filling the row */
-  border-radius: 2px;
-}
-.bar-up {
-  background: #1a9b54;
-}
-.bar-down {
-  background: #d64545;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font: 12px var(--mono);
+  white-space: nowrap;
+  pointer-events: none; /* let the mouse pass through to the chart */
 }

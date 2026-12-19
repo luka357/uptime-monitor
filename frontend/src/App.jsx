@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import Heartbeat from './Heartbeat.jsx'
 
 // Fetch a URL from our API and return the JSON. Throws if Django answers with an error.
 async function getJson(url) {
@@ -10,35 +11,23 @@ async function getJson(url) {
   return response.json()
 }
 
-// A row of bars, one per recent check: green = up, red = down. Oldest on the left.
-function Timeline({ siteId }) {
-  const [checks, setChecks] = useState(null)
+// Loads the grouped history for one site and draws it as a heartbeat.
+function History({ siteId, days = 1 }) {
+  const [history, setHistory] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    getJson(`/api/sites/${siteId}/checks/`)
-      // The API sends newest first; reverse so time runs left → right.
-      .then((data) => setChecks([...data.results].reverse()))
+    getJson(`/api/sites/${siteId}/history/?days=${days}`)
+      // Remember when the data arrived: the chart's right edge ("now") is this moment.
+      .then((data) => setHistory({ ...data, loadedAt: Date.now() }))
       .catch((err) => setError(err.message))
-  }, [siteId])
+  }, [siteId, days])
 
   if (error) return <p className="muted">Could not load history ({error})</p>
-  if (!checks) return <p className="muted">Loading history…</p>
-  if (checks.length === 0) return null
+  if (!history) return <p className="muted">Loading history…</p>
 
   return (
-    <div className="timeline" aria-label={`Last ${checks.length} checks`}>
-      {checks.map((check) => (
-        <span
-          key={check.id}
-          className={`bar ${check.is_up ? 'bar-up' : 'bar-down'}`}
-          // title shows as a tooltip when you hover the bar.
-          title={`${new Date(check.checked_at).toLocaleString()}: ${
-            check.is_up ? `UP, ${check.response_time_ms} ms` : `DOWN, ${check.error}`
-          }`}
-        />
-      ))}
-    </div>
+    <Heartbeat points={history.points} bucket={history.bucket} days={history.days} end={history.loadedAt} />
   )
 }
 
@@ -79,7 +68,7 @@ function StatusCard({ site }) {
         Uptime ({status.days} day): {status.uptime_percent ?? '–'}
         {status.uptime_percent !== null && '%'}
       </p>
-      <Timeline siteId={site.id} />
+      <History siteId={site.id} />
     </div>
   )
 }
