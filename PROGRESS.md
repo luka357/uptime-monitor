@@ -37,3 +37,14 @@
 - New PC has its own empty `db.sqlite3` (gitignored): made a superuser and re-added Spotly in the admin.
 - Learned: 401 vs 403, fail closed, mocking, ORM aggregation, null vs 0.
 - Next step: Discord down/recovered alerts (new branch), then Docker + React dashboard. About 1.5 weeks behind the plan; use the buffer week if needed.
+
+## 2026-12-19 — Week 4: Discord alerts (branch `discord-alerts`)
+
+- Added `monitor/alerts.py`: `status_changed()` compares the previous and new check and alerts only on up→down or down→up (no repeat spam while a site stays down). A new site counts as "was up", so starting down alerts and starting up stays quiet.
+- `send_discord_message()` posts to `DISCORD_WEBHOOK_URL` (env var) with a 10s timeout. Missing URL or Discord unreachable → logged warning, returns False; the check is always saved first, so alerting can never break monitoring.
+- `allowed_mentions: {"parse": []}` so text like `@everyone` in an error or site name can't ping the server.
+- `check_site()` now: read previous check → `save_check()` → `notify_if_status_changed()`.
+- `conftest.py` removes the webhook URL in every test so pytest never posts to Discord. 12 new tests; 42 in total, all passing.
+- Learned: alert on state changes, defaults for "no history", treating outside text as data (same idea as SQL injection / XSS).
+- Not done yet: real end-to-end alert. Needs a Discord server + webhook in `.env` (no server yet).
+- Next step: Docker + docker-compose with local PostgreSQL, or the React dashboard.

@@ -2,6 +2,7 @@ import time
 
 import requests
 
+from .alerts import notify_if_status_changed
 from .models import Check, Site
 
 # How long to wait for a site before we call it "down" (in seconds).
@@ -16,7 +17,15 @@ def is_up_status(status_code):
 
 
 def check_site(site):
-    """Ping one site once, save the result as a Check row, and return it."""
+    """Ping one site once, save the result, alert on up/down changes, and return the Check."""
+    previous = site.checks.first()  # the newest earlier check, or None for a new site
+    check = save_check(site)
+    notify_if_status_changed(site, previous, check)
+    return check
+
+
+def save_check(site):
+    """Request the site's URL once and save the result as a Check row."""
     start = time.perf_counter()
     try:
         response = requests.get(site.url, timeout=TIMEOUT_SECONDS)
