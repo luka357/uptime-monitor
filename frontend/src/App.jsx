@@ -1,94 +1,125 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import './App.css'
 import Heartbeat from './Heartbeat.jsx'
+import { useJson, useNow, useTick } from './hooks.js'
 
-// Fetch a URL from our API and return the JSON. Throws if Django answers with an error.
-async function getJson(url) {
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`)
-  }
-  return response.json()
+const REFRESH_MS = 30 * 1000 // reload data every 30 s
+const STALE_MS = 15 * 60 * 1000 // no check for 15 min (3 missed cron runs) = "no signal"
+
+const RANGES = [
+  { days: 1, label: '24h' },
+  { days: 7, label: '7d' },
+  { days: 30, label: '30d' },
+]
+
+// "12 s ago", "3 min ago", "5 h ago", "2 d ago"
+function formatAgo(ms) {
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 60) return `${s} s ago`
+  const min = Math.floor(s / 60)
+  if (min < 60) return `${min} min ago`
+  const h = Math.floor(min / 60)
+  if (h < 48) return `${h} h ago`
+  return `${Math.floor(h / 24)} d ago`
 }
 
-// Loads the grouped history for one site and draws it as a heartbeat.
-function History({ siteId, days = 1 }) {
-  const [history, setHistory] = useState(null)
-  const [error, setError] = useState(null)
+// The live line under the site name: dot + UP/DOWN + details + "checked X ago".
+function StatusLine({ latest }) {
+  const now = useNow(1000) // re-render every second so "X ago" counts up
 
-  useEffect(() => {
-    getJson(`/api/sites/${siteId}/history/?days=${days}`)
-      // Remember when the data arrived: the chart's right edge ("now") is this moment.
-      .then((data) => setHistory({ ...data, loadedAt: Date.now() }))
-      .catch((err) => setError(err.message))
-  }, [siteId, days])
+  if (!latest) return <p className="status-line muted">No checks yet</p>
 
-  if (error) return <p className="muted">Could not load history ({error})</p>
-  if (!history) return <p className="muted">Loading history…</p>
+  const age = now - new Date(latest.checked_at).getTime()
+  const fresh = age < STALE_MS
+  // Pulse only while the data is fresh: a page that looks alive must really be alive.
+  const dotClass = !fresh ? 'dot dot-stale' : latest.is_up ? 'dot dot-up pulse' : 'dot dot-down pulse'
 
   return (
-    <Heartbeat points={history.points} bucket={history.bucket} days={history.days} end={history.loadedAt} />
+    <p className="status-line">
+      <span className={dotClass} aria-hidden="true" />
+      {!fresh ? (
+        <span className="muted">No signal</span>
+      ) : latest.is_up ? (
+        <span className="up">UP</span>
+      ) : (
+        <span className="down">DOWN</span>
+      )}
+      <span className="mono muted">
+        {latest.is_up ? `${latest.status_code} · ${latest.response_time_ms} ms` : latest.error}
+      </span>
+      <span className="mono muted">checked {formatAgo(age)}</span>
+    </p>
   )
 }
 
-// One card: the current state of one site.
-function StatusCard({ site }) {
-  const [status, setStatus] = useState(null) // the /status/ answer, once it arrives
-  const [error, setError] = useState(null)
-
-  // Runs once when the card appears (and again if the site id changes).
-  useEffect(() => {
-    getJson(`/api/sites/${site.id}/status/`)
-      .then(setStatus)
-      .catch((err) => setError(err.message))
-  }, [site.id])
-
-  if (error) return <div className="card">{site.name}: could not load status ({error})</div>
-  if (!status) return <div className="card">{site.name}: loading…</div>
-
-  const latest = status.latest // null if the site has never been checked
+// 24h / 7d / 30d buttons.
+function RangeToggle({ value, onChange }) {
   return (
-    <div className="card">
-      <h2>{site.name}</h2>
-      <a href={site.url}>{site.url}</a>
-      {latest ? (
-        <>
-          <p className={latest.is_up ? 'up' : 'down'}>{latest.is_up ? '🟢 UP' : '🔴 DOWN'}</p>
-          <p>
-            {latest.is_up
-              ? `${latest.status_code} · ${latest.response_time_ms} ms`
-              : latest.error}
-          </p>
-          <p className="muted">Checked {new Date(latest.checked_at).toLocaleString()}</p>
-        </>
-      ) : (
-        <p className="muted">No checks yet</p>
-      )}
-      <p>
-        Uptime ({status.days} day): {status.uptime_percent ?? '–'}
-        {status.uptime_percent !== null && '%'}
-      </p>
-      <History siteId={site.id} />
+    <div className="range" role="group" aria-label="Time range">
+      {RANGES.map((r) => (
+        <button key={r.days} aria-pressed={value === r.days} onClick={() => onChange(r.days)}>
+          {r.label}
+        </button>
+      ))}
     </div>
   )
 }
 
-export default function App() {
-  const [sites, setSites] = useState([])
-  const [error, setError] = useState(null)
+// One card: live status, uptime % and the heartbeat for the chosen range.
+function StatusCard({ site, refresh }) {
+  const [days, setDays] = useState(1)
+  const status = useJson(`/api/sites/${site.id}/status/?days=${days}`, refresh)
+  const history = useJson(`/api/sites/${site.id}/history/?days=${days}`, refresh)
+  const rangeLabel = RANGES.find((r) => r.days === days).label
 
-  useEffect(() => {
-    getJson('/api/sites/')
-      .then((data) => setSites(data.results)) // the list is paginated: sites are in "results"
-      .catch((err) => setError(err.message))
-  }, [])
+  return (
+    <section className="card">
+      <header className="card-head">
+        <div>
+          <h2>{site.name}</h2>
+          <a href={site.url}>{site.url}</a>
+        </div>
+        <RangeToggle value={days} onChange={setDays} />
+      </header>
+
+      {status.data ? (
+        <>
+          <StatusLine latest={status.data.latest} />
+          <p className="uptime">
+            <span className="mono">{status.data.uptime_percent ?? '–'}{status.data.uptime_percent !== null && '%'}</span>
+            <span className="muted"> uptime · {rangeLabel}</span>
+          </p>
+        </>
+      ) : (
+        <p className="muted">{status.error ? `Could not load status (${status.error})` : 'Loading…'}</p>
+      )}
+
+      {history.data ? (
+        <Heartbeat
+          points={history.data.points}
+          bucket={history.data.bucket}
+          days={history.data.days}
+          end={history.data.loadedAt}
+        />
+      ) : (
+        <p className="muted">{history.error ? `Could not load history (${history.error})` : 'Loading history…'}</p>
+      )}
+    </section>
+  )
+}
+
+export default function App() {
+  const refresh = useTick(REFRESH_MS) // changes every 30 s, which makes every useJson reload
+  const sites = useJson('/api/sites/', refresh)
 
   return (
     <main>
       <h1>Uptime Monitor</h1>
-      {error && <p className="down">Could not reach the API ({error}). Is Django running?</p>}
-      {sites.map((site) => (
-        <StatusCard key={site.id} site={site} />
+      {sites.error && !sites.data && (
+        <p className="down">Could not reach the API ({sites.error}). Is Django running?</p>
+      )}
+      {sites.data?.results.map((site) => (
+        <StatusCard key={site.id} site={site} refresh={refresh} />
       ))}
     </main>
   )

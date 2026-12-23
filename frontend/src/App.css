@@ -76,3 +76,80 @@ a {
   white-space: nowrap;
   pointer-events: none; /* let the mouse pass through to the chart */
 }
+
+/* --- Card header, range toggle, status line --- */
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.range {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.range button {
+  font: 12px var(--mono);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 6px 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.range button[aria-pressed='true'] {
+  color: var(--bg);
+  background: var(--ink);
+}
+.range button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.status-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 16px 0 4px;
+}
+.uptime {
+  margin: 0;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.dot-up {
+  background: var(--up);
+  --glow: var(--up);
+}
+.dot-down {
+  background: var(--down);
+  --glow: var(--down);
+}
+.dot-stale {
+  background: var(--muted);
+}
+/* Heartbeat pulse: a ring grows out of the dot and fades. Off for people who reduce motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .pulse {
+    animation: pulse 2s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--glow) 60%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 8px transparent;
+    }
+  }
+}
