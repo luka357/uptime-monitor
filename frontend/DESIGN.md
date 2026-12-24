@@ -17,6 +17,16 @@ Developers who build websites often. They should see the site's state in one sec
 | Red, broken into plates | down |
 | Grey, no beat | no check for 15+ minutes: we don't know |
 
+Every change of state plays its own short story (`CHANGES` in `coreScene.js`):
+
+| Change | What happens |
+|---|---|
+| to up | a bright edge climbs the core and turns it green, then the first strong beat sends out a ring of light; from down, the pieces come home first |
+| to down | the core bursts apart and red runs through it |
+| to no signal | the core glitches, the colour drains away and the heart stops; then it keeps sending faint rings that nothing answers |
+
+The words change at once: nobody waits for an animation to read the status.
+
 Other motion: the pieces come together when the page opens, the title's letters rise in, the core follows the mouse.
 Visitors who turned motion off (`prefers-reduced-motion`) get one still picture.
 

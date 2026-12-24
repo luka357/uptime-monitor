@@ -20,16 +20,18 @@ const RANGES = [
   { days: 30, label: '30d', text: 'last 30 days' },
 ]
 
+const NO_SIGNAL = { kind: 'unknown', short: 'No signal', headline: 'no signal' }
+const UP = { kind: 'up', short: 'Up', headline: 'is up' }
+const DOWN = { kind: 'down', short: 'Down', headline: 'is down' }
+
 // What we can honestly say about a site right now. An old check proves nothing about now,
 // so after 15 minutes the answer is "no signal", whatever the last check said.
 function siteState(latest, now) {
   if (!latest) return { kind: 'unknown', short: 'No checks', headline: 'no checks' }
   if (now - new Date(latest.checked_at).getTime() > STALE_MS) {
-    return { kind: 'unknown', short: 'No signal', headline: 'no signal' }
+    return NO_SIGNAL
   }
-  return latest.is_up
-    ? { kind: 'up', short: 'Up', headline: 'is up' }
-    : { kind: 'down', short: 'Down', headline: 'is down' }
+  return latest.is_up ? UP : DOWN
 }
 
 // The one-line summary at the top right.
@@ -108,6 +110,22 @@ function Hero({ sites, site, getState, onSelect, now }) {
   )
 }
 
+// A test button that plays every status change, one per click. It shows invented states,
+// so it exists only with `npm run dev`: the published site doesn't contain it.
+const TEST_STATES = [NO_SIGNAL, UP, DOWN, UP]
+
+function TestButton({ step, realKind, onChange }) {
+  // Before the first click, continue from the real state.
+  const current = step ?? TEST_STATES.findIndex((s) => s.kind === realKind)
+  const next = (current + 1) % TEST_STATES.length
+  return (
+    <div className="test-button range" role="group" aria-label="Test the status animations">
+      <button onClick={() => onChange(next)}>Test: {TEST_STATES[next].headline}</button>
+      {step !== null && <button onClick={() => onChange(null)}>Real status</button>}
+    </div>
+  )
+}
+
 // When the selected site was down, newest first.
 function OutageList({ site, state, rangeText }) {
   const { points, bucket } = site.history
@@ -132,13 +150,15 @@ function OutageList({ site, state, rangeText }) {
 export default function App() {
   const [days, setDays] = useState(1)
   const [selectedId, setSelectedId] = useState(null) // null = nothing clicked yet: show the first site
+  const [testStep, setTestStep] = useState(null) // null = show the real state (see TestButton)
   const refresh = useTick(REFRESH_MS) // changes every 30 s, which makes useDashboard reload
   const { data, error } = useDashboard(days, refresh)
   const now = useNow(1000) // re-render every second so "checked X ago" counts up
 
   const sites = data?.sites ?? []
   const selected = sites.find((s) => s.id === selectedId) ?? sites[0]
-  const getState = (site) => siteState(site.status.latest, now)
+  const getRealState = (site) => siteState(site.status.latest, now)
+  const getState = (site) => (testStep !== null && site.id === selected.id ? TEST_STATES[testStep] : getRealState(site))
   // The range of the data on screen, which can be one click behind the buttons while loading.
   const range = RANGES.find((r) => r.days === data?.days)
 
@@ -197,6 +217,10 @@ export default function App() {
           </>
         )}
       </main>
+
+      {import.meta.env.DEV && selected && (
+        <TestButton step={testStep} realKind={getRealState(selected).kind} onChange={setTestStep} />
+      )}
     </>
   )
 }

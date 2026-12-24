@@ -584,3 +584,18 @@ h3 {
     grid-row: 3;
   }
 }
+
+/* The test button (only with npm run dev) stays in the corner while the page scrolls. */
+.test-button {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+}
+@media (max-width: 600px) {
+  /* On phones the site buttons are in that corner. */
+  .test-button {
+    top: 64px;
+    bottom: auto;
+  }
+}
