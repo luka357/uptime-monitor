@@ -1,0 +1,586 @@
+/* Layout and components. Colours and fonts are variables in index.css. */
+
+/* --- Shared --- */
+h1, h2, h3, p, ul, dl, dd {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 4px;
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.muted {
+  color: var(--muted);
+}
+.down {
+  color: var(--down);
+}
+/* Read aloud by screen readers, not visible. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* data-state on a parent decides the colour of the dot and the state words inside it. */
+[data-state='up'] {
+  --state: var(--up);
+}
+[data-state='down'] {
+  --state: var(--down);
+}
+[data-state='unknown'] {
+  --state: var(--unknown);
+}
+.state {
+  color: var(--state);
+}
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--state);
+  box-shadow: 0 0 12px var(--state);
+}
+/* No signal: an empty ring, so it doesn't depend on colour alone. */
+[data-state='unknown'] > .dot {
+  background: none;
+  border: 2px solid var(--state);
+  box-shadow: none;
+}
+
+/* --- The 3D core: stays behind the page while it scrolls --- */
+.core {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100lvh; /* the height without the phone's address bar, so it doesn't resize when that hides */
+  z-index: -1;
+  overflow: hidden;
+  animation: fade-in 0.8s both;
+}
+.core canvas {
+  display: block;
+}
+.core-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 12px var(--mono);
+  color: var(--ink);
+  white-space: nowrap;
+  text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg), 0 0 12px var(--bg); /* readable on top of the core */
+  opacity: 0; /* the scene shows it once the ring has grown */
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Page header --- */
+.page-head {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 4px 28px;
+  padding: 22px var(--gutter);
+}
+h1 {
+  margin-right: auto;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 600;
+}
+.clock {
+  color: var(--muted);
+}
+.notice {
+  padding: 84px var(--gutter) 12px;
+}
+.notice[role='alert'] {
+  position: absolute; /* on top of the page, so it doesn't push the numbers down */
+  color: var(--down);
+}
+
+/* --- Hero: fills the first screen --- */
+.hero {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding: 84px var(--gutter) 28px;
+}
+.hero-title {
+  margin-block: auto;
+}
+h2 {
+  /* One wide letter is about 0.86 of the font size. Divide the space by the number of letters,
+     58vw keeps the title left of the core. */
+  font-size: max(30px, min(11vw, 58vw / (var(--letters) * 0.86), 25svh));
+  font-family: var(--display);
+  font-weight: 800;
+  font-stretch: 130%;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.title-name,
+.title-state {
+  display: block;
+}
+/* Outline only, so the core shines through the letters. */
+.title-state {
+  color: transparent;
+  -webkit-text-stroke: max(1.5px, 0.014em) var(--state);
+  transition: -webkit-text-stroke-color 0.4s;
+}
+.letters {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: clip;
+  overflow-clip-margin: 0.04em;
+}
+.hero-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 22px;
+  color: var(--muted);
+}
+.hero-sub a {
+  color: var(--ink);
+}
+/* Site buttons and the 24h / 7d / 30d buttons */
+.switcher,
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.switcher button,
+.range button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 52px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  font-size: 14px;
+  color: var(--muted);
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.range button {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+:is(.switcher, .range) button:hover {
+  color: var(--ink);
+  border-color: var(--muted);
+}
+.switcher button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--state);
+  background: color-mix(in srgb, var(--state) 14%, var(--bg));
+}
+.range button[aria-pressed='true'] {
+  color: var(--bg);
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+/* --- Timeline: the ring of checks unrolls into this chart --- */
+.timeline {
+  padding-top: 14vh;
+}
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 0 var(--gutter) 20px;
+}
+h3 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* While another time range loads, the old numbers stay but fade, so nobody reads them as new. */
+.numbers,
+.heartbeat {
+  transition: opacity 0.15s;
+}
+[aria-busy='true'] :is(.numbers, .heartbeat, .below) {
+  opacity: 0.4;
+}
+
+/* --- Motion, only for visitors who didn't turn it off --- */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  /* Letters rise and stretch from narrow to wide: the font's width can be animated. */
+  .letters > span {
+    animation: letter-in 0.9s var(--ease) calc(var(--i) * 45ms) both;
+  }
+  .title-state .letters > span {
+    animation-delay: calc(0.2s + var(--i) * 45ms);
+  }
+  @keyframes letter-in {
+    from {
+      transform: translateY(105%);
+      font-stretch: 50%;
+    }
+  }
+  .hero-sub,
+  .switcher {
+    animation: fade-in 0.8s 0.6s both;
+  }
+  /* Sections rise as they scroll into the screen. Browsers without view() just show them. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(70px);
+      }
+    }
+  }
+}
+/* Motion turned off: one still picture that scrolls away with the first screen. */
+@media (prefers-reduced-motion: reduce) {
+  .core {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100svh;
+    animation: none;
+  }
+}
+
+/* --- Heartbeat chart --- */
+.heartbeat {
+  position: relative; /* the tooltip is placed inside this box */
+  height: clamp(260px, 48vh, 460px);
+  overflow: hidden;
+}
+.heartbeat svg {
+  display: block;
+  touch-action: pan-y; /* on phones: slide sideways to read values, up and down still scrolls */
+}
+.hb-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.hb-line.hb-down {
+  stroke: var(--down);
+}
+.hb-trail {
+  stop-color: var(--up);
+}
+.hb-dot {
+  fill: var(--up);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.hb-dot.hb-down {
+  fill: var(--down);
+}
+.hb-outage {
+  fill: var(--down);
+  opacity: 0.16;
+}
+.hb-hatch {
+  stroke: var(--line);
+  stroke-width: 3;
+}
+.hb-grid,
+.hb-baseline {
+  stroke: var(--line);
+}
+.hb-grid {
+  stroke-dasharray: 2 5;
+}
+.hb-cursor {
+  stroke: var(--muted);
+}
+.hb-label {
+  fill: var(--muted);
+  font: 12px var(--mono);
+  /* an outline in the background colour keeps labels readable on top of the line */
+  stroke: var(--bg);
+  stroke-width: 5px;
+  paint-order: stroke;
+}
+.hb-tooltip {
+  position: absolute;
+  top: 10px;
+  transform: translateX(-50%); /* centre it on the hovered point */
+  display: grid;
+  justify-items: center;
+  padding: 6px 12px;
+  border-radius: 7px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line), 0 6px 18px #00000080;
+  font: 12px/1.5 var(--mono);
+  white-space: nowrap;
+  pointer-events: none; /* let the mouse pass through to the chart */
+}
+.hb-tooltip b {
+  font-size: 15px;
+}
+
+/* --- The key numbers, each with a sentence and a picture --- */
+.numbers {
+  display: grid;
+  gap: 72px clamp(40px, 8vw, 128px);
+  padding: 96px var(--gutter) 24px;
+}
+@media (min-width: 820px) {
+  .numbers {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.big {
+  margin-top: 10px;
+  font: 800 clamp(44px, 6.4vw, 104px)/1.05 var(--display);
+  font-stretch: 110%;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.explain {
+  min-height: 3em; /* two lines, so both columns' pictures start at the same height */
+  max-width: 52ch;
+  text-wrap: balance;
+  margin: 12px 0 24px;
+  color: var(--muted);
+}
+.explain b {
+  font-weight: 600;
+}
+.blocks {
+  display: flex;
+  gap: clamp(2px, 0.4vw, 5px);
+  height: 88px;
+}
+.block {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: 3px;
+  /* bright at the top, dark at the bottom, like the bars behind the chart */
+  background: linear-gradient(color-mix(in srgb, var(--up) 70%, var(--bg)), color-mix(in srgb, var(--up) 14%, var(--bg)));
+}
+.block > span {
+  width: 100%;
+  background: var(--down);
+  border-top: 3px solid var(--bg); /* a gap between green and red, so it doesn't depend on colour alone */
+}
+.block-empty {
+  background: none;
+  border: 1px dashed var(--unknown);
+  opacity: 0.5;
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: var(--muted);
+}
+.speeds {
+  display: grid;
+  gap: 14px;
+}
+.speed {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+}
+.speed dt {
+  font-size: 14px;
+  color: var(--muted);
+}
+.speed dd {
+  font: 14px var(--mono);
+}
+.speed-bar {
+  grid-column: 1 / 3;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 38%, var(--bg));
+  transition: width 0.6s var(--ease);
+}
+.speed-last .speed-bar {
+  background: var(--up);
+}
+.speed-last :is(dt, dd) {
+  color: var(--ink);
+}
+
+/* --- Below: all sites + outages --- */
+.below {
+  display: grid;
+  gap: 40px clamp(32px, 6vw, 96px);
+  padding: 88px var(--gutter) 96px;
+}
+@media (min-width: 960px) {
+  .below:has(.sites) {
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  }
+}
+.below h3 {
+  margin-bottom: 16px;
+}
+.sites li {
+  border-top: 1px solid var(--line);
+}
+.site {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1.2fr) minmax(0, 1.4fr) 88px 72px;
+  align-items: center;
+  gap: 4px 18px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 12px;
+  text-align: left;
+}
+.site:hover {
+  background: color-mix(in srgb, var(--panel) 60%, var(--bg));
+}
+.site[aria-pressed='true'] {
+  background: var(--panel);
+}
+.site-name {
+  display: grid;
+  line-height: 1.35;
+}
+.site-name b {
+  font-weight: 600;
+}
+.site-name .muted {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-now,
+.site-uptime {
+  font: 14px var(--mono);
+  text-align: right;
+  white-space: nowrap;
+}
+.site:not([data-state='up']) .site-now {
+  color: var(--state);
+}
+.site-uptime {
+  color: var(--muted);
+}
+.mini {
+  display: block;
+  width: 100%;
+  height: 32px;
+}
+.mini-line {
+  fill: none;
+  stroke: var(--up);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke; /* keep the line thin when the box is stretched */
+}
+.mini-line.hb-down {
+  stroke: var(--down);
+  stroke-width: 2;
+}
+.outages li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.outages .muted {
+  margin-left: auto;
+  font-size: 14px;
+}
+
+/* --- Phones --- */
+@media (max-width: 819px) {
+  /* The core sits in the upper half (see "narrow" in coreScene.js), the title below it. */
+  .hero-title {
+    margin-block: auto 28px;
+  }
+  h2 {
+    font-size: max(28px, min(14vw, 88vw / (var(--letters) * 0.86), 12svh));
+  }
+}
+@media (max-width: 600px) {
+  /* The same number of points in a third of the width: a thinner line keeps the details apart. */
+  .hb-line {
+    stroke-width: 1.1;
+  }
+  .clock {
+    display: none;
+  }
+  .page-head {
+    gap: 12px;
+  }
+  .page-head .mono {
+    font-size: 12px;
+  }
+  .site {
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .site-uptime {
+    grid-column: 3;
+  }
+  .site .dot,
+  .site-name {
+    grid-row: 1 / 3;
+  }
+  .site-now {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .mini {
+    grid-column: 2 / 4;
+    grid-row: 3;
+  }
+}

@@ -48,3 +48,32 @@
 - Learned: alert on state changes, defaults for "no history", treating outside text as data (same idea as SQL injection / XSS).
 - Not done yet: real end-to-end alert. Needs a Discord server + webhook in `.env` (no server yet).
 - Next step: Docker + docker-compose with local PostgreSQL, or the React dashboard.
+
+## 2026-12-20 — Week 4: dashboard, part 1 (branch `dashboard`)
+
+- PR #4 (Discord alerts) merged. Roadmap artifact updated: alerts ticked, Week 1 model names fixed (Site/Check).
+- React (Vite) app in `frontend/`. In dev, Vite proxies `/api` to Django on port 8000, so no CORS yet (needed at deploy).
+- Design decided together, written in `frontend/DESIGN.md`: for developers; "alive and technical" on a calm base; light + dark following the system; green is the only accent; mono for numbers; subtle motion; heartbeat chart as the hero; 24h/7d/30d; hand-drawn SVG.
+- New endpoint `GET /api/sites/<id>/history/?days=1-30`: checks grouped per minute (1 day) or per hour (2–30 days) with `Trunc` + `values().annotate()` (SQL GROUP BY). Avg speed counts only up checks; all-down bucket = null. 8 new tests, 50 in total, all passing.
+- `python manage.py seed_checks [--clear] [--hours N]`: fake checks every 5 min with a 20-min outage, for local testing only (refuses when DEBUG is off).
+- Heartbeat chart (`frontend/src/Heartbeat.jsx`): response time line, red drops for outages, gaps where checks are missing (15 min / 2 h rule), hover tooltip. Committed.
+- Learned: same-origin policy + proxy, useState/useEffect, GROUP BY / bucketing, why gaps must stay gaps, keeping renders pure (no Date.now() in render).
+- **Not committed yet (step 3):** `frontend/src/hooks.js` (useTick, useNow, useJson with the ignore flag), range toggle, live status line with pulse / "No signal" after 15 min, auto-refresh every 30 s. Builds and lints clean, not checked in the browser yet.
+- Next step: start Django (`.venv\Scripts\python manage.py runserver`) and Vite (`cd frontend`, `npm run dev`) in your own terminals, check step 3 in the browser (pulse, 7d/30d toggle, gap before the last real check), explain it, commit. Then step 4: light/dark polish + layout, README screenshot.
+- Memory note: the PC ran low on RAM twice and the background servers were stopped; Chrome, Discord and an unused MySQL were the biggest users.
+
+## 2026-12-24 — Week 4: dashboard, final design (branch `dashboard`)
+
+- Step 3 from last time (live status, range toggle, auto-refresh) was checked in the browser and committed.
+- First built a calm light/dark design. Luka wanted futuristic, 3D and motion instead, so `frontend/DESIGN.md` was rewritten and the page rebuilt. Dark only now.
+- The pulse core: a 3D sphere that beats when the site is up, turns red and breaks into plates when it is down, and goes grey and still when there is no signal. The ring around it is the real checks; scrolling unrolls it into the timeline chart.
+- Files: `PulseCore.jsx` (bridge from React), `coreScene.js` (plain Three.js scene), `coreShaders.js` (GLSL), `history.js` (calculations without React), `SiteList.jsx`, `format.js`. The 3D code loads separately (`lazy`), and the page works without it.
+- Fixed after Luka's review: pale bars crossed the chart line (now cut exactly at the line), and lifted plates snapped shut (now they settle softly, one by one).
+- `seed_checks --demo` adds three inactive demo sites (fast, down, no signal). `--clear` deletes ALL checks and the demo sites. 3 new tests; 53 in total, all passing. The frontend has no saved tests yet.
+- Learned: React decides what to show and the scene draws it; why an old check can't prove "is up"; code splitting with `lazy()`.
+- Moved the key numbers out of the first screen into their own section (`Numbers.jsx`): uptime with one block per hour/day, and average response compared with the last, fastest and slowest. One failed check is drawn bigger than its real share so it stays visible; the text has the exact numbers.
+- Fixed: after a fast jump down the page, the 3D core stayed frozen behind the text.
+- Checked on a real phone. Fixed there: the ball blinked while scrolling (resizing empties the canvas, so it now redraws at once), the ball was blurry (pixel ratio was capped at 1.75, now there is a total pixel limit), and the chart line was too thick on small screens.
+- README added with a screenshot (test data) and setup steps.
+- Before deploy: move `SECRET_KEY` and `DEBUG` out of `settings.py` into environment variables; the current key is public on GitHub.
+- Next step: merge the dashboard PR. Then Docker + docker-compose with PostgreSQL.

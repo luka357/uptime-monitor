@@ -1,0 +1,202 @@
+import { lazy, Suspense, useState } from 'react'
+import './App.css'
+import { formatAgo, formatDate, formatTime, formatUrl } from './format.js'
+import Heartbeat from './Heartbeat.jsx'
+import { findOutages } from './history.js'
+import { useDashboard, useNow, useTick } from './hooks.js'
+import Numbers from './Numbers.jsx'
+import SiteList from './SiteList.jsx'
+
+// lazy: the 3D code is big, so it's downloaded separately and the numbers are readable before it arrives.
+// If the download fails, we show nothing in its place and the page still works.
+const PulseCore = lazy(() => import('./PulseCore.jsx').catch(() => ({ default: () => null })))
+
+const REFRESH_MS = 30 * 1000 // reload data every 30 s
+const STALE_MS = 15 * 60 * 1000 // no check for 15 min (3 missed cron runs) = "no signal"
+
+const RANGES = [
+  { days: 1, label: '24h', text: 'last 24 hours' },
+  { days: 7, label: '7d', text: 'last 7 days' },
+  { days: 30, label: '30d', text: 'last 30 days' },
+]
+
+// What we can honestly say about a site right now. An old check proves nothing about now,
+// so after 15 minutes the answer is "no signal", whatever the last check said.
+function siteState(latest, now) {
+  if (!latest) return { kind: 'unknown', short: 'No checks', headline: 'no checks' }
+  if (now - new Date(latest.checked_at).getTime() > STALE_MS) {
+    return { kind: 'unknown', short: 'No signal', headline: 'no signal' }
+  }
+  return latest.is_up
+    ? { kind: 'up', short: 'Up', headline: 'is up' }
+    : { kind: 'down', short: 'Down', headline: 'is down' }
+}
+
+// The one-line summary at the top right.
+function summaryText(kinds) {
+  const count = (kind) => kinds.filter((k) => k === kind).length
+  if (count('up') === kinds.length) return kinds.length === 1 ? 'Site is up' : `All ${kinds.length} sites up`
+  const parts = [`${count('up')} of ${kinds.length} up`]
+  if (count('down')) parts.push(`${count('down')} down`)
+  if (count('unknown')) parts.push(`${count('unknown')} no signal`)
+  return parts.join(', ')
+}
+
+// 24h / 7d / 30d buttons.
+function RangeToggle({ value, onChange }) {
+  return (
+    <div className="range" role="group" aria-label="Time range">
+      {RANGES.map((r) => (
+        <button key={r.days} aria-pressed={value === r.days} onClick={() => onChange(r.days)}>
+          {r.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// One line of the giant title. Every letter rises into place a moment after the one before it.
+// Screen readers get the whole word instead of single letters.
+function TitleLine({ text, className }) {
+  return (
+    <span className={className}>
+      <span className="sr-only">{text} </span>
+      {/* key: a new text is a new element, so its entrance plays again */}
+      <span key={text} className="letters" aria-hidden="true">
+        {[...text].map((letter, i) => (
+          <span key={i} style={{ '--i': i }}>{letter === ' ' ? '\u00a0' : letter}</span>
+        ))}
+      </span>
+    </span>
+  )
+}
+
+// The first screen: the selected site's name and state, giant, next to the 3D core.
+function Hero({ sites, site, getState, onSelect, now }) {
+  const state = getState(site)
+  const { latest } = site.status
+  // The longest line decides the font size, so any site name fits (see h2 in App.css).
+  const longest = Math.max(site.name.length, state.headline.length)
+
+  return (
+    <section className="hero" data-state={state.kind}>
+      <div className="hero-title">
+        <h2 style={{ '--letters': longest }}>
+          <TitleLine text={site.name} className="title-name" />
+          <TitleLine text={state.headline} className="title-state" />
+        </h2>
+        <p className="hero-sub mono">
+          <a href={site.url}>{formatUrl(site.url)}</a>
+          {latest && <span>checked {formatAgo(now - new Date(latest.checked_at).getTime())}</span>}
+          {latest?.is_up && <span>answered in {latest.response_time_ms} ms</span>}
+          {latest?.error && <span className="state">{latest.error}</span>}
+        </p>
+      </div>
+
+      {sites.length > 1 && (
+        <div className="switcher" role="group" aria-label="Choose a site">
+          {sites.map((s) => (
+            <button key={s.id} data-state={getState(s).kind} aria-pressed={s.id === site.id} onClick={() => onSelect(s.id)}>
+              <span className="dot" aria-hidden="true" />
+              {s.name}
+              <span className="sr-only">, {getState(s).short}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+// When the selected site was down, newest first.
+function OutageList({ site, state, rangeText }) {
+  const { points, bucket } = site.history
+  const outages = findOutages(points, bucket)
+  const lastTime = points.length ? new Date(points.at(-1).time).getTime() : 0
+
+  if (points.length === 0) return <p className="muted">No checks in the {rangeText}.</p>
+  if (outages.length === 0) return <p className="muted">None in the {rangeText}.</p>
+  return (
+    <ul className="outages">
+      {outages.map((o) => (
+        <li key={o.from}>
+          <span className="mono">{formatDate(o.from)}, {formatTime(o.from)}</span>
+          {state.kind === 'down' && o.to === lastTime && <b className="down">ongoing</b>}
+          <span className="muted">{o.failed} failed {o.failed === 1 ? 'check' : 'checks'}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export default function App() {
+  const [days, setDays] = useState(1)
+  const [selectedId, setSelectedId] = useState(null) // null = nothing clicked yet: show the first site
+  const refresh = useTick(REFRESH_MS) // changes every 30 s, which makes useDashboard reload
+  const { data, error } = useDashboard(days, refresh)
+  const now = useNow(1000) // re-render every second so "checked X ago" counts up
+
+  const sites = data?.sites ?? []
+  const selected = sites.find((s) => s.id === selectedId) ?? sites[0]
+  const getState = (site) => siteState(site.status.latest, now)
+  // The range of the data on screen, which can be one click behind the buttons while loading.
+  const range = RANGES.find((r) => r.days === data?.days)
+
+  // From the list at the bottom: also go back up, where the core shows the chosen site.
+  function selectAndShow(id) {
+    setSelectedId(id)
+    window.scrollTo({ top: 0 }) // smooth or instant is decided in App.css
+  }
+
+  return (
+    <>
+      {selected && (
+        <Suspense fallback={null}>
+          <PulseCore site={selected} state={getState(selected).kind} loadedAt={data.loadedAt} />
+        </Suspense>
+      )}
+
+      <header className="page-head">
+        <h1>Uptime Monitor</h1>
+        {sites.length > 0 && <p className="mono">{summaryText(sites.map((s) => getState(s).kind))}</p>}
+        <p className="mono clock">{new Date(now).toISOString().slice(11, 19)} UTC</p>
+      </header>
+
+      <main aria-busy={data !== null && data.days !== days && !error}>
+        {error && (
+          <p className="notice" role="alert">
+            Can't reach the API ({error}). {data ? `Showing data from ${formatTime(data.loadedAt)}.` : 'Is Django running?'}
+          </p>
+        )}
+        {!data && !error && <p className="notice muted">Loading…</p>}
+        {data && !selected && <p className="notice muted">No sites yet. Add one in the Django admin.</p>}
+
+        {selected && (
+          <>
+            <Hero sites={sites} site={selected} getState={getState} onSelect={setSelectedId} now={now} />
+            <section className="timeline">
+              <div className="section-head">
+                <h3>Response time, {range.text}</h3>
+                <RangeToggle value={days} onChange={setDays} />
+              </div>
+              <Heartbeat history={selected.history} end={data.loadedAt} />
+            </section>
+            <Numbers site={selected} rangeText={range.text} loadedAt={data.loadedAt} />
+            <div className="below">
+              {sites.length > 1 && (
+                <section className="reveal">
+                  <h3>All sites</h3>
+                  <SiteList sites={sites} loadedAt={data.loadedAt} selectedId={selected.id} onSelect={selectAndShow} getState={getState} />
+                </section>
+              )}
+              <section className="reveal">
+                <h3>Outages of {selected.name}</h3>
+                <OutageList site={selected} state={getState(selected)} rangeText={range.text} />
+              </section>
+            </div>
+          </>
+        )}
+      </main>
+    </>
+  )
+}

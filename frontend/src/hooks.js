@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react'
+
+// Fetch a URL from our API and return the JSON. Throws if Django answers with an error.
+export async function getJson(url) {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return response.json()
+}
+
+// A number that goes up by 1 every `ms` milliseconds.
+// Put it in an effect's dependency list to re-run that effect on a timer.
+export function useTick(ms) {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), ms)
+    return () => clearInterval(id) // stop this timer when the component goes away
+  }, [ms])
+  return tick
+}
+
+// The current time, updated every `ms` milliseconds (for text like "checked 12 s ago").
+export function useNow(ms) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms)
+    return () => clearInterval(id)
+  }, [ms])
+  return now
+}
+
+// Load every site with its status and history: { days, loadedAt, sites: [{ ...site, status, history }] }
+async function loadDashboard(days) {
+  const { results } = await getJson('/api/sites/')
+  // Promise.all sends the requests at the same time instead of one after another.
+  const sites = await Promise.all(
+    results.map(async (site) => {
+      const [status, history] = await Promise.all([
+        getJson(`/api/sites/${site.id}/status/?days=${days}`),
+        getJson(`/api/sites/${site.id}/history/?days=${days}`),
+      ])
+      return { ...site, status, history }
+    }),
+  )
+  return { days, sites, loadedAt: Date.now() }
+}
+
+// Everything the page shows, loaded again whenever `days` or `refresh` changes.
+// Returns { data, error }. While new data loads, the last good data stays on screen,
+// so the page doesn't flash "loading…".
+export function useDashboard(days, refresh) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    // If days changes before this answer arrives (e.g. a quick click from 7d to 30d),
+    // the cleanup below sets ignore, so a late, outdated answer can't overwrite newer data.
+    let ignore = false
+    loadDashboard(days)
+      .then((loaded) => {
+        if (ignore) return
+        setData(loaded)
+        setError(null)
+      })
+      .catch((err) => {
+        if (!ignore) setError(err.message)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [days, refresh])
+
+  return { data, error }
+}

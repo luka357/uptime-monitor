@@ -2,7 +2,8 @@ import os
 import secrets
 from datetime import timedelta
 
-from django.db.models import Count, Q
+from django.db.models import Avg, Count, Q
+from django.db.models.functions import Trunc
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view
@@ -11,6 +12,23 @@ from rest_framework.response import Response
 from .checks import check_all_sites
 from .models import Site
 from .serializers import CheckSerializer, SiteSerializer
+
+
+def parse_days(request):
+    """Read ?days= (default 1). Return it as an int from 1 to 30, or None if it's invalid."""
+    try:
+        days = int(request.query_params.get("days", 1))
+    except ValueError:
+        return None
+    return days if 1 <= days <= 30 else None
+
+
+def bad_days_response():
+    """The 400 answer for an invalid ?days= value (a new Response for every request)."""
+    return Response(
+        {"detail": "days must be a whole number from 1 to 30."},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 class SiteViewSet(viewsets.ReadOnlyModelViewSet):
@@ -31,15 +49,9 @@ class SiteViewSet(viewsets.ReadOnlyModelViewSet):
     def site_status(self, request, pk=None):
         """GET /api/sites/<id>/status/?days=1: latest check + uptime % over the period."""
         site = self.get_object()
-        try:
-            days = int(request.query_params.get("days", 1))
-        except ValueError:
-            days = 0  # not a number: falls into the 400 below
-        if not 1 <= days <= 30:
-            return Response(
-                {"detail": "days must be a whole number from 1 to 30."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        days = parse_days(request)
+        if days is None:
+            return bad_days_response()
 
         since = timezone.now() - timedelta(days=days)
         # One SQL query counts both: all checks, and only the "up" ones.
@@ -57,6 +69,45 @@ class SiteViewSet(viewsets.ReadOnlyModelViewSet):
             "uptime_percent": uptime,
             "checks_counted": stats["total"],
         })
+
+    @action(detail=True)
+    def history(self, request, pk=None):
+        """GET /api/sites/<id>/history/?days=1: checks grouped into time buckets, oldest first.
+
+        1 day     -> one bucket per minute (in practice one per check, about 288 points)
+        2-30 days -> one bucket per hour (at most 720 points)
+        """
+        site = self.get_object()
+        days = parse_days(request)
+        if days is None:
+            return bad_days_response()
+
+        kind = "minute" if days == 1 else "hour"
+        since = timezone.now() - timedelta(days=days)
+        # values("bucket") + annotate() = SQL GROUP BY bucket: one row per time bucket.
+        buckets = (
+            site.checks.filter(checked_at__gte=since)
+            .annotate(bucket=Trunc("checked_at", kind))
+            .values("bucket")
+            .annotate(
+                checks=Count("id"),
+                down=Count("id", filter=Q(is_up=False)),
+                # Speed counts only up checks; a bucket that was all down gets None.
+                avg_ms=Avg("response_time_ms", filter=Q(is_up=True)),
+            )
+            .order_by("bucket")
+        )
+
+        points = [
+            {
+                "time": b["bucket"],
+                "checks": b["checks"],
+                "down": b["down"],
+                "avg_response_ms": round(b["avg_ms"]) if b["avg_ms"] is not None else None,
+            }
+            for b in buckets
+        ]
+        return Response({"days": days, "bucket": kind, "points": points})
 
 
 def token_is_valid(request):
