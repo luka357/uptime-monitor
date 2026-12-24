@@ -61,3 +61,15 @@
 - **Not committed yet (step 3):** `frontend/src/hooks.js` (useTick, useNow, useJson with the ignore flag), range toggle, live status line with pulse / "No signal" after 15 min, auto-refresh every 30 s. Builds and lints clean, not checked in the browser yet.
 - Next step: start Django (`.venv\Scripts\python manage.py runserver`) and Vite (`cd frontend`, `npm run dev`) in your own terminals, check step 3 in the browser (pulse, 7d/30d toggle, gap before the last real check), explain it, commit. Then step 4: light/dark polish + layout, README screenshot.
 - Memory note: the PC ran low on RAM twice and the background servers were stopped; Chrome, Discord and an unused MySQL were the biggest users.
+
+## 2026-12-24 — Week 4: dashboard, final design (branch `dashboard`)
+
+- Step 3 from last time (live status, range toggle, auto-refresh) was checked in the browser and committed.
+- First built a calm light/dark design. Luka wanted futuristic, 3D and motion instead, so `frontend/DESIGN.md` was rewritten and the page rebuilt. Dark only now.
+- The pulse core: a 3D sphere that beats when the site is up, turns red and breaks into plates when it is down, and goes grey and still when there is no signal. The ring around it is the real checks; scrolling unrolls it into the timeline chart.
+- Files: `PulseCore.jsx` (bridge from React), `coreScene.js` (plain Three.js scene), `coreShaders.js` (GLSL), `history.js` (calculations without React), `SiteList.jsx`, `format.js`. The 3D code loads separately (`lazy`), and the page works without it.
+- Fixed after Luka's review: pale bars crossed the chart line (now cut exactly at the line), and lifted plates snapped shut (now they settle softly, one by one).
+- `seed_checks --demo` adds three inactive demo sites (fast, down, no signal). `--clear` deletes ALL checks and the demo sites. 3 new tests; 53 in total, all passing. The frontend has no saved tests yet.
+- Learned: React decides what to show and the scene draws it; why an old check can't prove "is up"; code splitting with `lazy()`.
+- Not checked: a real phone.
+- Next step: README screenshot (fake data, say so), push `dashboard`, open the PR. Then Docker + docker-compose with PostgreSQL.

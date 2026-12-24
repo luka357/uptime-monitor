@@ -1,17 +1,32 @@
+/* Colours and fonts. The 3D scene reads its colours from here too (cssColor in coreScene.js). */
 :root {
-  color-scheme: light dark; /* follow the visitor's system setting */
-  /* light-dark(light value, dark value) */
-  --bg: light-dark(#ffffff, #0e0f10);
-  --ink: light-dark(#111214, #ececec);
-  --muted: light-dark(#6b6f76, #9097a0);
-  --line: light-dark(#e3e5e8, #26292d);
-  --up: light-dark(#14894a, #3ddc84);
-  --down: light-dark(#d43c3c, #ff5c5c);
-  --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace;
-  font-family: system-ui, sans-serif;
+  color-scheme: dark;
+  --bg: #050807;
+  --panel: #0c1210;
+  --ink: #eef5f1;
+  --muted: #8b9a93;
+  --line: #1d2824;
+  --up: #38f59a;
+  --down: #ff4757;
+  --unknown: #93a1ab;
+  --sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --display: 'Anybody Variable', 'Arial Black', sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, Consolas, monospace;
+  --gutter: max(16px, 5vw); /* space at the left and right edge of the page */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1); /* fast start, soft landing */
+  font: 16px/1.5 var(--sans);
   background: var(--bg);
   color: var(--ink);
 }
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
 body {
   margin: 0;
+}
+::selection {
+  background: var(--up);
+  color: var(--bg);
 }

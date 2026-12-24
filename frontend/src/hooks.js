@@ -30,21 +30,37 @@ export function useNow(ms) {
   return now
 }
 
-// Load JSON from `url`, and again whenever `url` or `refresh` changes.
-// Returns { data, error }. data also gets loadedAt: the time (ms) the answer arrived.
-// While a refresh is loading, the last good data stays, so the page doesn't flash "loading…".
-export function useJson(url, refresh) {
+// Load every site with its status and history: { days, loadedAt, sites: [{ ...site, status, history }] }
+async function loadDashboard(days) {
+  const { results } = await getJson('/api/sites/')
+  // Promise.all sends the requests at the same time instead of one after another.
+  const sites = await Promise.all(
+    results.map(async (site) => {
+      const [status, history] = await Promise.all([
+        getJson(`/api/sites/${site.id}/status/?days=${days}`),
+        getJson(`/api/sites/${site.id}/history/?days=${days}`),
+      ])
+      return { ...site, status, history }
+    }),
+  )
+  return { days, sites, loadedAt: Date.now() }
+}
+
+// Everything the page shows, loaded again whenever `days` or `refresh` changes.
+// Returns { data, error }. While new data loads, the last good data stays on screen,
+// so the page doesn't flash "loading…".
+export function useDashboard(days, refresh) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    // If url changes before this answer arrives (e.g. a quick click from 7d to 30d),
+    // If days changes before this answer arrives (e.g. a quick click from 7d to 30d),
     // the cleanup below sets ignore, so a late, outdated answer can't overwrite newer data.
     let ignore = false
-    getJson(url)
-      .then((json) => {
+    loadDashboard(days)
+      .then((loaded) => {
         if (ignore) return
-        setData({ ...json, loadedAt: Date.now() })
+        setData(loaded)
         setError(null)
       })
       .catch((err) => {
@@ -53,7 +69,7 @@ export function useJson(url, refresh) {
     return () => {
       ignore = true
     }
-  }, [url, refresh])
+  }, [days, refresh])
 
   return { data, error }
 }

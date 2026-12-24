@@ -1,0 +1,366 @@
+// The 3D scene behind the page, in plain Three.js. No React here: PulseCore.jsx creates it and
+// tells it which site to show. Everything that moves is driven by the real checks.
+import {
+  AdditiveBlending, BoxGeometry, BufferGeometry, Color, DataTexture, DoubleSide, Float32BufferAttribute, FloatType, Group, IcosahedronGeometry,
+  InstancedBufferAttribute, InstancedBufferGeometry, LinearSRGBColorSpace, MathUtils, Mesh,
+  PerspectiveCamera, PlaneGeometry, Raycaster, RedFormat, Scene, ShaderMaterial, Sphere, Vector2, Vector3, WebGLRenderer,
+} from 'three'
+import { barFragment, barVertex, coreFragment, coreVertex, glowFragment, glowVertex } from './coreShaders.js'
+import { CHART_BOTTOM, CHART_TOP } from './history.js'
+
+const { clamp, damp, lerp, smoothstep } = MathUtils
+
+const CAMERA_DISTANCE = 12
+const CAMERA_ANGLE = 35 // degrees the camera sees from bottom to top
+const CORE_RADIUS = 1.3
+const RING_RADIUS = 2.35
+const RING_SWEEP = Math.PI * 2 * 0.9 // not a full circle: the opening is between "now" and the oldest check
+const RING_HEIGHT = 0.95
+const TOUCH_SIZE = 0.75 // how far around the mouse plates are lifted (the sphere's radius is 1)
+// How quickly plates follow the mouse: up fast, back down softly (about a second). Higher = faster.
+const LIFT_SPEED = 9
+const SETTLE_SPEED = 1.8
+
+export const BAR_COUNT = 168
+export const LINE_SAMPLES = BAR_COUNT * 12 // about one per pixel on a wide screen
+
+// One heartbeat lasts 1.1 s for a very fast site and up to 2.6 s for a slow one.
+export const beatSeconds = (responseMs) => clamp(1 + (responseMs ?? 500) / 800, 1.1, 2.6)
+
+// "lub-dub": two bumps, then rest. phase goes from 0 to 1 during one beat.
+function beatShape(phase) {
+  const bump = (at, width) => Math.exp(-(((phase - at) / width) ** 2))
+  return bump(0.08, 0.05) + 0.55 * bump(0.27, 0.07)
+}
+
+// Read a colour from index.css, so colours are defined in one place only.
+function cssColor(name) {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return new Color().setStyle(value, LinearSRGBColorSpace) // "linear" = use the numbers as they are
+}
+
+// A sphere made of 320 plates that can fly off on their own when a site goes down.
+// Every plate is cut into 36 small triangles, so it can bend and stay round.
+function makePlateSphere() {
+  const CUTS = 6
+  const plates = new IcosahedronGeometry(1, 3).attributes.position
+  const positions = []
+  const centers = []
+  const randoms = []
+  const numbers = []
+  const plateCenters = []
+  const a = new Vector3()
+  const b = new Vector3()
+  const c = new Vector3()
+  const corner = new Vector3()
+
+  for (let plate = 0; plate < plates.count; plate += 3) {
+    a.fromBufferAttribute(plates, plate)
+    b.fromBufferAttribute(plates, plate + 1).sub(a)
+    c.fromBufferAttribute(plates, plate + 2).sub(a)
+    const center = a.clone().addScaledVector(b, 1 / 3).addScaledVector(c, 1 / 3).normalize()
+    const random = Math.random()
+    plateCenters.push(center)
+    // i steps along one side of the plate and j along the other.
+    const add = (i, j) => {
+      corner.copy(a).addScaledVector(b, i / CUTS).addScaledVector(c, j / CUTS).normalize()
+      positions.push(...corner)
+      centers.push(...center)
+      randoms.push(random)
+      numbers.push(plate / 3)
+    }
+    for (let i = 0; i < CUTS; i++) {
+      for (let j = 0; j < CUTS - i; j++) {
+        for (const [x, y] of [[i, j], [i + 1, j], [i, j + 1]]) add(x, y)
+        if (i + j === CUTS - 1) continue // no second triangle at the edge
+        for (const [x, y] of [[i + 1, j], [i + 1, j + 1], [i, j + 1]]) add(x, y)
+      }
+    }
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('aCenter', new Float32BufferAttribute(centers, 3))
+  geometry.setAttribute('aRandom', new Float32BufferAttribute(randoms, 1))
+  geometry.setAttribute('aPlate', new Float32BufferAttribute(numbers, 1))
+  return { geometry, plateCenters }
+}
+
+// One box, drawn BAR_COUNT times in a single call ("instancing").
+function makeBars() {
+  const box = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
+  const geometry = new InstancedBufferGeometry()
+  geometry.index = box.index
+  geometry.setAttribute('position', box.attributes.position)
+  geometry.instanceCount = BAR_COUNT
+  const times = Float32Array.from({ length: BAR_COUNT }, (_, i) => (i + 0.5) / BAR_COUNT)
+  geometry.setAttribute('aTime', new InstancedBufferAttribute(times, 1))
+  geometry.setAttribute('aPeak', new InstancedBufferAttribute(new Float32Array(BAR_COUNT), 1))
+  geometry.setAttribute('aFrom', new InstancedBufferAttribute(new Float32Array(BAR_COUNT * 2), 2))
+  geometry.setAttribute('aTo', new InstancedBufferAttribute(new Float32Array(BAR_COUNT * 2), 2))
+  return geometry
+}
+
+// container: the element the canvas goes into. labels: { oldest, now }, two elements that follow the ring.
+// still: true for visitors who turned motion off. Returns { show, destroy }.
+export function createCoreScene(container, labels, still) {
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'low-power' })
+  renderer.outputColorSpace = LinearSRGBColorSpace // our colours are ready for the screen: don't convert them again
+  renderer.setClearColor(cssColor('--bg'))
+  container.append(renderer.domElement)
+
+  const scene = new Scene()
+  const camera = new PerspectiveCamera(CAMERA_ANGLE, 1, 0.1, 60)
+  camera.position.z = CAMERA_DISTANCE
+
+  const colors = { up: cssColor('--up'), down: cssColor('--down'), unknown: cssColor('--unknown') }
+  // Light adds up where things overlap, like real glow.
+  const glowing = { blending: AdditiveBlending, transparent: true, depthTest: false, depthWrite: false }
+
+  // These uniforms are shared: change .value once and every material sees it.
+  const shared = {
+    uTime: { value: 0 },
+    uBeat: { value: 0 },
+    uPhase: { value: 0 },
+    uBreak: { value: still ? 0 : 1.6 }, // start in pieces, then come together
+    uColor: { value: colors.unknown.clone() },
+    uOpacity: { value: 1 },
+    uUnroll: { value: 0 },
+  }
+  // A picture of 1 pixel high is the usual way to hand a long list of numbers to a shader.
+  const listTexture = (length) => new DataTexture(new Float32Array(length), length, 1, RedFormat, FloatType)
+
+  const { geometry: plateGeometry, plateCenters } = makePlateSphere()
+  const lift = listTexture(plateCenters.length)
+  const coreMaterial = new ShaderMaterial({
+    ...glowing, side: DoubleSide, vertexShader: coreVertex, fragmentShader: coreFragment,
+    uniforms: { ...shared, uLift: { value: lift } },
+  })
+  const glowMaterial = new ShaderMaterial({
+    ...glowing, vertexShader: glowVertex, fragmentShader: glowFragment, uniforms: shared,
+  })
+  const line = listTexture(LINE_SAMPLES)
+  const barMaterial = new ShaderMaterial({
+    ...glowing, vertexShader: barVertex, fragmentShader: barFragment,
+    uniforms: {
+      ...shared,
+      uUp: { value: colors.up }, uDown: { value: colors.down }, uNone: { value: colors.unknown },
+      uMorph: { value: 1 }, uGrow: { value: still ? 1 : 0 }, uAlive: { value: 0 },
+      uRadius: { value: RING_RADIUS }, uSweep: { value: RING_SWEEP }, uRingHeight: { value: RING_HEIGHT },
+      uFlatLength: { value: 10 }, uFlatHeight: { value: 2 }, uBars: { value: BAR_COUNT },
+      uLine: { value: line }, uSamples: { value: LINE_SAMPLES },
+    },
+  })
+
+  const core = new Mesh(plateGeometry, coreMaterial)
+  core.scale.setScalar(CORE_RADIUS)
+  const glow = new Mesh(new PlaneGeometry(11, 11), glowMaterial)
+  const bars = new Mesh(makeBars(), barMaterial)
+  bars.frustumCulled = false // the shader moves the bars, so Three.js can't know where they are
+  const heart = new Group().add(glow, core)
+  const ring = new Group().add(bars)
+  scene.add(heart, ring)
+
+  let kind = null // 'up', 'down' or 'unknown'; null until the first show()
+  let period = 1.5
+  let phase = 0
+  let shownKey = null
+  const view = { width: 1, height: 1, worldPerPixel: 1 }
+  const mouse = new Vector2(0, 0) // -1..1 from the middle of the screen
+  const tilt = new Vector2(0, 0) // follows the mouse with a delay
+  const raycaster = new Raycaster()
+  const touchSphere = new Sphere(new Vector3(), CORE_RADIUS * 1.15)
+  const hit = new Vector3()
+  const labelPoint = new Vector3()
+  let mouseOnPage = false
+
+  // Tell the scene what to show. slots: the BAR_COUNT slices from history.js intoSlots().
+  // lineMs: the LINE_SAMPLES heights from sampleLine().
+  function show({ key, state, slots, lineMs, slowest, responseMs }) {
+    const from = bars.geometry.attributes.aFrom
+    const to = bars.geometry.attributes.aTo
+    if (key !== shownKey) {
+      // Another site or time range: grow or shrink every bar from its old height to the new one.
+      from.array.set(to.array)
+      from.needsUpdate = true
+      barMaterial.uniforms.uMorph.value = still || shownKey === null ? 1 : 0
+    }
+    if (kind !== null && key !== shownKey && !still) shared.uBreak.value = Math.max(shared.uBreak.value, 0.55)
+    slots.forEach((slot, i) => {
+      const height = slot.isDown ? 1 : slot.ms === null ? 0.03 : Math.max(0.03, slot.ms / slowest)
+      to.setXY(i, height, slot.isDown ? 2 : slot.ms === null ? 0 : 1)
+    })
+    to.needsUpdate = true
+
+    const peak = bars.geometry.attributes.aPeak
+    peak.array.fill(0)
+    const perBar = LINE_SAMPLES / BAR_COUNT
+    lineMs.forEach((ms, i) => {
+      const height = ms / slowest
+      line.image.data[i] = height
+      const bar = Math.floor(i / perBar)
+      peak.array[bar] = Math.max(peak.array[bar], height)
+    })
+    peak.needsUpdate = true
+    line.needsUpdate = true
+    kind = state
+    period = beatSeconds(responseMs)
+    shownKey = key
+    if (still) draw(0)
+  }
+
+  function resize() {
+    view.width = container.clientWidth
+    view.height = container.clientHeight
+    view.worldPerPixel = (2 * CAMERA_DISTANCE * Math.tan(MathUtils.degToRad(CAMERA_ANGLE / 2))) / view.height
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
+    renderer.setSize(view.width, view.height)
+    camera.aspect = view.width / view.height
+    camera.updateProjectionMatrix()
+    if (still && kind) draw(0)
+  }
+
+  // Put a label at one end of the ring. side: -1 = oldest check, 1 = now.
+  function placeLabel(element, side, unroll) {
+    const angle = (side * RING_SWEEP) / 2
+    labelPoint.set(Math.sin(angle) * RING_RADIUS, -0.16, -Math.cos(angle) * RING_RADIUS)
+    ring.localToWorld(labelPoint).project(camera)
+    const x = ((labelPoint.x + 1) / 2) * view.width
+    const y = ((1 - labelPoint.y) / 2) * view.height
+    element.style.transform = `translate(${x}px, ${y}px) translateX(-50%)`
+    element.style.opacity = clamp(1 - unroll * 4, 0, 1) * smoothstep(barMaterial.uniforms.uGrow.value, 0.8, 1)
+  }
+
+  // Move everything a little (dt = seconds since the last frame) and draw one picture.
+  function draw(dt) {
+    const world = view.worldPerPixel
+    const bar = barMaterial.uniforms
+    const chartBox = still ? null : document.querySelector('.heartbeat')
+    const chart = chartBox?.getBoundingClientRect()
+
+    // 0 = ring, 1 = flat timeline. Starts when the chart is just below the screen (chart.top = begin)
+    // and is finished a little before the whole chart is visible (chart.top = finish).
+    const begin = view.height * 1.1
+    const finish = chart ? view.height - chart.height * 0.85 : 0
+    const unroll = chart ? smoothstep(begin - chart.top, 0, begin - finish) : 0
+    // The chart's line appears when the bars have landed, so moving bars never cross it.
+    const chartSvg = chartBox?.querySelector('svg')
+    if (chartSvg) chartSvg.style.opacity = smoothstep(unroll, 0.94, 1)
+    if (chart && chart.bottom < 0) return // scrolled past it all: nothing to draw, let the graphics card rest
+
+    // damp() moves a value towards its target smoothly, at the same speed on slow and fast screens.
+    const breakTarget = kind === 'down' ? 0.5 : 0
+    if (still) {
+      shared.uBreak.value = breakTarget
+      shared.uColor.value.copy(colors[kind])
+    } else {
+      shared.uBreak.value = damp(shared.uBreak.value, breakTarget, 2.6, dt)
+      shared.uColor.value.lerp(colors[kind], 1 - Math.exp(-4 * dt))
+      bar.uMorph.value = damp(bar.uMorph.value, 1, 5, dt)
+      bar.uGrow.value = Math.min(1, bar.uGrow.value + dt / 2.2)
+    }
+    // No signal = no heartbeat, and time stands still.
+    const alive = kind === 'unknown' ? 0 : 1
+    phase = (phase + (alive * dt) / period) % 1
+    shared.uTime.value += dt * (alive ? 1 : 0.12)
+    shared.uPhase.value = alive ? phase : -1
+    shared.uBeat.value = damp(shared.uBeat.value, alive * beatShape(phase), 30, dt)
+    shared.uUnroll.value = unroll
+    shared.uOpacity.value = (1 - unroll) * (alive ? 1 : 0.75)
+    bar.uAlive.value = alive
+
+    tilt.x = damp(tilt.x, mouse.x, 3, dt)
+    tilt.y = damp(tilt.y, mouse.y, 3, dt)
+
+    // Wide screens: the core sits to the right of the title. Narrow screens: above it.
+    const narrow = view.width < 820
+    const size = narrow ? Math.min(0.78, (view.width * world) / 5.6) : Math.min(1.12, (view.width * world) / 10.5)
+    const homeX = narrow ? 0 : view.width * world * 0.21
+    const homeY = narrow ? view.height * world * 0.2 : view.height * world * 0.07
+    const scrolled = still ? 0 : window.scrollY * world
+
+    heart.position.set(homeX, homeY + scrolled * 0.55, -7 * unroll)
+    heart.scale.setScalar(size)
+    core.rotation.set(0.35 - tilt.y * 0.35, shared.uTime.value * 0.12 + tilt.x * 0.6, -0.3)
+    core.updateWorldMatrix(true, false)
+
+    // The ring: from its place around the core to exactly behind the chart (measured in pixels above).
+    const flat = { x: 0, y: 0 }
+    if (chart) {
+      const gutter = Math.max(16, view.width * 0.05)
+      const length = (view.width - gutter) * world
+      flat.x = length / 2 - (view.width / 2) * world
+      flat.y = (view.height / 2 - (chart.bottom - CHART_BOTTOM)) * world
+      bar.uFlatLength.value = length
+      bar.uFlatHeight.value = (chart.height - CHART_BOTTOM - CHART_TOP) * world
+    }
+    const rest = 1 - unroll
+    const ringSize = lerp(size, 1, unroll)
+    ring.position.set(lerp(homeX, flat.x, unroll), lerp(homeY + scrolled * 0.55 - 0.3 * size, flat.y, unroll), 0)
+    ring.scale.setScalar(ringSize)
+    ring.rotation.set((0.36 - tilt.y * 0.16) * rest, tilt.x * 0.22 * rest, (-0.13 + tilt.x * 0.03) * rest)
+    ring.updateWorldMatrix(true, false)
+    placeLabel(labels.oldest, -1, unroll)
+    placeLabel(labels.now, 1, unroll)
+
+    // Which point of the sphere is under the mouse? null = none.
+    let touch = null
+    if (mouseOnPage) {
+      raycaster.setFromCamera(mouse, camera)
+      touchSphere.center.copy(heart.position)
+      touchSphere.radius = CORE_RADIUS * 1.15 * size
+      if (raycaster.ray.intersectSphere(touchSphere, hit)) touch = core.worldToLocal(hit).normalize()
+    }
+    // Every plate moves on its own, so the ones the mouse has left sink back softly behind it.
+    const lifts = lift.image.data
+    plateCenters.forEach((center, i) => {
+      const target = touch ? Math.max(0, 1 - center.distanceTo(touch) / TOUCH_SIZE) : 0
+      lifts[i] = damp(lifts[i], target, target > lifts[i] ? LIFT_SPEED : SETTLE_SPEED, dt)
+    })
+    lift.needsUpdate = true
+    renderer.render(scene, camera)
+  }
+
+  function onPointerMove(event) {
+    if (event.pointerType === 'touch') return // on phones a finger scrolls; don't tilt with it
+    mouse.set((event.clientX / view.width) * 2 - 1, 1 - (event.clientY / view.height) * 2)
+    mouseOnPage = true
+  }
+  function onPointerLeave() {
+    mouseOnPage = false
+  }
+
+  const observer = new ResizeObserver(resize)
+  observer.observe(container)
+  resize()
+  let last = 0
+  if (!still) {
+    window.addEventListener('pointermove', onPointerMove)
+    document.documentElement.addEventListener('pointerleave', onPointerLeave)
+    // Called before every screen refresh. The browser pauses it while the tab is hidden.
+    renderer.setAnimationLoop((time) => {
+      const dt = Math.min(0.05, (time - last) / 1000)
+      last = time
+      if (kind) draw(dt)
+    })
+  }
+
+  return {
+    show,
+    destroy() {
+      renderer.setAnimationLoop(null)
+      observer.disconnect()
+      document.querySelector('.heartbeat svg')?.style.removeProperty('opacity') // no scene: the chart must be visible
+      window.removeEventListener('pointermove', onPointerMove)
+      document.documentElement.removeEventListener('pointerleave', onPointerLeave)
+      for (const mesh of [core, glow, bars]) {
+        mesh.geometry.dispose()
+        mesh.material.dispose()
+      }
+      line.dispose()
+      lift.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss() // give the graphics memory back now, not "some time later"
+      renderer.domElement.remove()
+    },
+  }
+}

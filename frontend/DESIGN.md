@@ -1,37 +1,38 @@
 # Dashboard design brief
 
-Decided with Luka on 2026-12-20. Our own design, not a copy of an existing status page.
+Our own design. First version (calm, 2026-12-20) replaced on 2026-12-24: Luka wanted it futuristic, with 3D and motion.
 
 ## Who it's for
-Developers who build websites often. They should trust it at a glance and see it was made by someone who knows the tools.
+Developers who build websites often. They should see the site's state in one second, and see it was made by someone who knows the tools.
 
-## Feeling: alive and technical, on a calm base
-- Calm base: quiet greys, lots of space, colour only where it means something.
-- Alive details: a pulsing status dot, a live "checked 2 min ago", new points sliding into the chart.
-- **Alive must be true.** The page refreshes itself (about every 30 s). The dot pulses only while data is fresh. If no check has arrived for 15+ minutes, the dot stops, turns grey and says "no signal".
+## The idea: a pulse core made of real checks
+- A 3D sphere of glowing contour lines that beats like a heart.
+- A ring of bars around it: the checks of the chosen time range. Bar height = response time, red = failed, a small tick = no checks.
+- Scrolling unrolls the ring into the flat timeline, and the bars land exactly behind the heartbeat chart.
 
-## Theme
-Light and dark, following the visitor's system setting. Both are designed, neither is an afterthought.
+## Motion must be true
+| What you see | What it means |
+|---|---|
+| Green, whole, beating | up; a slower site has a slower beat |
+| Red, broken into plates | down |
+| Grey, no beat | no check for 15+ minutes: we don't know |
+
+Other motion: the pieces come together when the page opens, the title's letters rise in, the core follows the mouse.
+Visitors who turned motion off (`prefers-reduced-motion`) get one still picture.
 
 ## Colour
-- Black, white and greys for everything.
-- Green = up and is the only accent. Red = down, and appears only during outages.
-- Grey = no data.
+Dark only, near black. Green = up and is the only accent. Red = down only. Grey = no data.
 
 ## Type
-- Clean sans-serif for headings and text.
-- Monospace for numbers and small labels (ms, %, times).
-
-## Motion: subtle
-Pulse, ticking time, new chart points sliding in. Nothing else moves. Respect `prefers-reduced-motion` (no pulse or slide for people who turn motion off).
+- Title: Anybody, extra wide. Name solid, state as an outline so the core shines through.
+- Text: Instrument Sans. Numbers and small labels: JetBrains Mono.
 
 ## Layout
-1. **Header:** "Uptime Monitor".
-2. **Status line:** site name, pulse dot + UP/DOWN, "checked X ago", uptime % as a secondary number.
-3. **Hero: the heartbeat chart.** A wide line of response time over time, like a heart monitor. During an outage the line turns red and drops to the bottom. Gaps (no checks) are shown as gaps, not as a fake line. Hover shows time + response.
-4. **Range toggle:** 24h / 7d / 30d.
-5. **More sites (later):** the selected site gets the big heartbeat; the others are compact rows with a mini line, click to switch.
+1. First screen: name + state, core, key numbers, site buttons.
+2. Timeline with 24h / 7d / 30d and exact values on hover.
+3. All sites and outages.
 
 ## How it's built
-- Chart: hand-drawn SVG in React, no chart library.
-- Data: 24h is about 288 checks (one every 5 min), 30d is about 8,640. That's too many points to send and draw, so the API will need to group checks into time buckets (for example average response time per hour, and "down" if any check in that hour was down).
+- 3D: plain Three.js (`coreScene.js`, `coreShaders.js`), connected to React by `PulseCore.jsx`. Loaded separately, so the numbers show first. Without 3D support the page still works.
+- Chart: hand-drawn SVG, no chart library.
+- The API groups checks into time buckets, so 30 days stay small.
