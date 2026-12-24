@@ -129,3 +129,15 @@ export function sampleLine(points, bucket, start, end, count) {
   }
   return heights
 }
+
+// Count checks and failures in `count` equal slices of time: [{ checks, failed }], oldest first.
+export function countBySlice(points, start, end, count) {
+  const slices = Array.from({ length: count }, () => ({ checks: 0, failed: 0 }))
+  for (const p of points) {
+    const position = (new Date(p.time).getTime() - start) / (end - start)
+    const slice = slices[Math.min(count - 1, Math.max(0, Math.floor(position * count)))]
+    slice.checks += p.checks
+    slice.failed += p.down
+  }
+  return slices
+}

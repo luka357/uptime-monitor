@@ -71,5 +71,7 @@
 - Fixed after Luka's review: pale bars crossed the chart line (now cut exactly at the line), and lifted plates snapped shut (now they settle softly, one by one).
 - `seed_checks --demo` adds three inactive demo sites (fast, down, no signal). `--clear` deletes ALL checks and the demo sites. 3 new tests; 53 in total, all passing. The frontend has no saved tests yet.
 - Learned: React decides what to show and the scene draws it; why an old check can't prove "is up"; code splitting with `lazy()`.
+- Moved the key numbers out of the first screen into their own section (`Numbers.jsx`): uptime with one block per hour/day, and average response compared with the last, fastest and slowest. One failed check is drawn bigger than its real share so it stays visible; the text has the exact numbers.
+- Fixed: after a fast jump down the page, the 3D core stayed frozen behind the text.
 - Not checked: a real phone.
 - Next step: README screenshot (fake data, say so), push `dashboard`, open the PR. Then Docker + docker-compose with PostgreSQL.

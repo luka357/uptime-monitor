@@ -245,7 +245,11 @@ export function createCoreScene(container, labels, still) {
     // The chart's line appears when the bars have landed, so moving bars never cross it.
     const chartSvg = chartBox?.querySelector('svg')
     if (chartSvg) chartSvg.style.opacity = smoothstep(unroll, 0.94, 1)
-    if (chart && chart.bottom < 0) return // scrolled past it all: nothing to draw, let the graphics card rest
+    // Scrolled past it all: hide the last picture (a fast jump could leave the core in it)
+    // and draw nothing, so the graphics card can rest.
+    const isPast = Boolean(chart) && chart.bottom < 0
+    container.style.visibility = isPast ? 'hidden' : 'visible'
+    if (isPast) return
 
     // damp() moves a value towards its target smoothly, at the same speed on slow and fast screens.
     const breakTarget = kind === 'down' ? 0.5 : 0

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useState } from 'react'
 import './App.css'
-import { formatAgo, formatDate, formatMs, formatPercent, formatTime, formatUrl } from './format.js'
+import { formatAgo, formatDate, formatTime, formatUrl } from './format.js'
 import Heartbeat from './Heartbeat.jsx'
-import { findOutages, summarize } from './history.js'
+import { findOutages } from './history.js'
 import { useDashboard, useNow, useTick } from './hooks.js'
+import Numbers from './Numbers.jsx'
 import SiteList from './SiteList.jsx'
 
 // lazy: the 3D code is big, so it's downloaded separately and the numbers are readable before it arrives.
@@ -71,16 +72,9 @@ function TitleLine({ text, className }) {
 }
 
 // The first screen: the selected site's name and state, giant, next to the 3D core.
-function Hero({ sites, site, getState, onSelect, now, range }) {
+function Hero({ sites, site, getState, onSelect, now }) {
   const state = getState(site)
   const { latest } = site.status
-  const totals = summarize(site.history.points)
-  const stats = [
-    { label: 'Last response', value: formatMs(latest?.response_time_ms) },
-    { label: `Average, ${range.label}`, value: formatMs(totals.average) },
-    { label: `Uptime, ${range.label}`, value: formatPercent(site.status.uptime_percent) },
-    { label: `Failed checks, ${range.label}`, value: totals.failed, of: totals.checks },
-  ]
   // The longest line decides the font size, so any site name fits (see h2 in App.css).
   const longest = Math.max(site.name.length, state.headline.length)
 
@@ -94,34 +88,22 @@ function Hero({ sites, site, getState, onSelect, now, range }) {
         <p className="hero-sub mono">
           <a href={site.url}>{formatUrl(site.url)}</a>
           {latest && <span>checked {formatAgo(now - new Date(latest.checked_at).getTime())}</span>}
+          {latest?.is_up && <span>answered in {latest.response_time_ms} ms</span>}
           {latest?.error && <span className="state">{latest.error}</span>}
         </p>
       </div>
 
-      <div className="hero-foot">
-        <dl className="stats">
-          {stats.map((s) => (
-            <div key={s.label}>
-              <dt>{s.label}</dt>
-              <dd>
-                {s.value}
-                {s.of !== undefined && <small> of {s.of}</small>}
-              </dd>
-            </div>
+      {sites.length > 1 && (
+        <div className="switcher" role="group" aria-label="Choose a site">
+          {sites.map((s) => (
+            <button key={s.id} data-state={getState(s).kind} aria-pressed={s.id === site.id} onClick={() => onSelect(s.id)}>
+              <span className="dot" aria-hidden="true" />
+              {s.name}
+              <span className="sr-only">, {getState(s).short}</span>
+            </button>
           ))}
-        </dl>
-        {sites.length > 1 && (
-          <div className="switcher" role="group" aria-label="Choose a site">
-            {sites.map((s) => (
-              <button key={s.id} data-state={getState(s).kind} aria-pressed={s.id === site.id} onClick={() => onSelect(s.id)}>
-                <span className="dot" aria-hidden="true" />
-                {s.name}
-                <span className="sr-only">, {getState(s).short}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -191,7 +173,7 @@ export default function App() {
 
         {selected && (
           <>
-            <Hero sites={sites} site={selected} getState={getState} onSelect={setSelectedId} now={now} range={range} />
+            <Hero sites={sites} site={selected} getState={getState} onSelect={setSelectedId} now={now} />
             <section className="timeline">
               <div className="section-head">
                 <h3>Response time, {range.text}</h3>
@@ -199,6 +181,7 @@ export default function App() {
               </div>
               <Heartbeat history={selected.history} end={data.loadedAt} />
             </section>
+            <Numbers site={selected} rangeText={range.text} loadedAt={data.loadedAt} />
             <div className="below">
               {sites.length > 1 && (
                 <section className="reveal">

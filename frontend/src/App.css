@@ -175,31 +175,6 @@ h2 {
 .hero-sub a {
   color: var(--ink);
 }
-.hero-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 28px 48px;
-}
-.stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px clamp(24px, 3.4vw, 56px);
-}
-dt {
-  font-size: 14px;
-  color: var(--muted);
-}
-dd {
-  font: 500 24px/1.3 var(--mono);
-  letter-spacing: -0.03em;
-}
-dd small {
-  font-size: 14px;
-  color: var(--muted);
-}
-
 /* Site buttons and the 24h / 7d / 30d buttons */
 .switcher,
 .range {
@@ -261,11 +236,11 @@ h3 {
 }
 
 /* While another time range loads, the old numbers stay but fade, so nobody reads them as new. */
-.stats,
+.numbers,
 .heartbeat {
   transition: opacity 0.15s;
 }
-[aria-busy='true'] :is(.stats, .heartbeat, .below) {
+[aria-busy='true'] :is(.numbers, .heartbeat, .below) {
   opacity: 0.4;
 }
 
@@ -288,7 +263,7 @@ h3 {
     }
   }
   .hero-sub,
-  .hero-foot {
+  .switcher {
     animation: fade-in 0.8s 0.6s both;
   }
   /* Sections rise as they scroll into the screen. Browsers without view() just show them. */
@@ -390,7 +365,95 @@ h3 {
   font-size: 15px;
 }
 
-/* --- Below the chart: all sites + outages --- */
+/* --- The key numbers, each with a sentence and a picture --- */
+.numbers {
+  display: grid;
+  gap: 72px clamp(40px, 8vw, 128px);
+  padding: 96px var(--gutter) 24px;
+}
+@media (min-width: 820px) {
+  .numbers {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.big {
+  margin-top: 10px;
+  font: 800 clamp(44px, 6.4vw, 104px)/1.05 var(--display);
+  font-stretch: 110%;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.explain {
+  min-height: 3em; /* two lines, so both columns' pictures start at the same height */
+  max-width: 52ch;
+  text-wrap: balance;
+  margin: 12px 0 24px;
+  color: var(--muted);
+}
+.explain b {
+  font-weight: 600;
+}
+.blocks {
+  display: flex;
+  gap: clamp(2px, 0.4vw, 5px);
+  height: 88px;
+}
+.block {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: 3px;
+  /* bright at the top, dark at the bottom, like the bars behind the chart */
+  background: linear-gradient(color-mix(in srgb, var(--up) 70%, var(--bg)), color-mix(in srgb, var(--up) 14%, var(--bg)));
+}
+.block > span {
+  width: 100%;
+  background: var(--down);
+  border-top: 3px solid var(--bg); /* a gap between green and red, so it doesn't depend on colour alone */
+}
+.block-empty {
+  background: none;
+  border: 1px dashed var(--unknown);
+  opacity: 0.5;
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: var(--muted);
+}
+.speeds {
+  display: grid;
+  gap: 14px;
+}
+.speed {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+}
+.speed dt {
+  font-size: 14px;
+  color: var(--muted);
+}
+.speed dd {
+  font: 14px var(--mono);
+}
+.speed-bar {
+  grid-column: 1 / 3;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 38%, var(--bg));
+  transition: width 0.6s var(--ease);
+}
+.speed-last .speed-bar {
+  background: var(--up);
+}
+.speed-last :is(dt, dd) {
+  color: var(--ink);
+}
+
+/* --- Below: all sites + outages --- */
 .below {
   display: grid;
   gap: 40px clamp(32px, 6vw, 96px);
@@ -495,10 +558,6 @@ h3 {
   }
   .page-head .mono {
     font-size: 12px;
-  }
-  .stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
   }
   .site {
     grid-template-columns: 10px minmax(0, 1fr) auto;
