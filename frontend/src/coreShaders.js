@@ -26,7 +26,7 @@ const NOISE = /* glsl */ `
 export const coreVertex = /* glsl */ `
   attribute vec3 aCenter; // the middle of the plate this corner belongs to
   attribute float aRandom; // 0..1, the same for the whole plate
-  uniform float uTime, uBeat, uPhase, uBreak;
+  uniform float uTime, uBeat, uPhase, uBreak, uAlive, uGlitch, uClock;
   attribute float aPlate; // the number of the plate this corner belongs to
   uniform sampler2D uLift; // how far the mouse has lifted each plate, 0..1, one pixel per plate
   varying vec3 vDir, vNormal, vView;
@@ -49,7 +49,7 @@ export const coreVertex = /* glsl */ `
     // Each beat sends a wave from the top of the sphere to the bottom.
     float fromTop = acos(clamp(dir.y, -1.0, 1.0)) / 3.14159;
     float distanceToWave = (fromTop - uPhase * 1.5) * 7.0;
-    vWave = exp(-distanceToWave * distanceToWave);
+    vWave = exp(-distanceToWave * distanceToWave) * uAlive;
 
     // The plates near the mouse lift off. smoothstep: they start and stop gently.
     float lift = 0.34 * smoothstep(0.0, 1.0, texelFetch(uLift, ivec2(int(aPlate + 0.5), 0), 0).r);
@@ -65,6 +65,9 @@ export const coreVertex = /* glsl */ `
     vec3 moved = center + corner + middle * apart * 0.8;
 
     vec4 viewPosition = modelViewMatrix * vec4(moved, 1.0);
+    // Losing the signal: horizontal slices jump sideways, 10 times per second. About half of them stay in place.
+    float slice = hash(vec3(floor(dir.y * 7.0 + 20.0), floor(uClock * 10.0), 3.0)) * 2.0 - 1.0;
+    viewPosition.x += sign(slice) * max(0.0, abs(slice) - 0.45) * uGlitch * 1.1;
     vDir = dir;
     vNormal = normalize(normalMatrix * turn(dir, axis, apart * 1.5));
     vView = normalize(-viewPosition.xyz);
@@ -73,8 +76,8 @@ export const coreVertex = /* glsl */ `
 `
 
 export const coreFragment = /* glsl */ `
-  uniform float uTime, uBeat, uBreak, uOpacity;
-  uniform vec3 uColor;
+  uniform float uTime, uBeat, uBreak, uOpacity, uChange, uDirection, uFlare, uLost, uGlitch, uClock, uCall;
+  uniform vec3 uColor, uOldColor;
   varying vec3 vDir, vNormal, vView;
   varying float vWave;
   ${NOISE}
@@ -88,14 +91,32 @@ export const coreFragment = /* glsl */ `
     float glow = exp(-(0.5 - toLine) * 9.0) * 0.22;
     line *= 1.0 - smoothstep(0.35, 0.9, pixel); // too tight to draw: fade out instead of flickering
 
+    // No signal: the lines break into weak pieces that slowly come and go, and a glitch makes them crackle.
+    float reception = smoothstep(-0.3, 0.25, noise(vDir * 4.5 + vec3(0.0, uClock * 0.3, uClock * 0.15)));
+    line *= mix(1.0, 0.12 + 0.95 * reception, uLost);
+    line *= 1.0 - 0.6 * uGlitch * hash(vec3(floor(vDir.y * 40.0 + 50.0), floor(uClock * 10.0), 7.0));
+
     // The edge of the sphere glows, as light does on thin glass.
     float facing = abs(dot(normalize(vNormal), normalize(vView)));
     float rim = pow(1.0 - facing, 3.0);
 
     float light = line * (0.62 + 0.9 * vWave) + glow * (0.7 + 1.3 * vWave) + rim * (0.35 + 0.25 * uBeat);
     light += uBreak * 0.13; // broken pieces are faintly filled, so they read as pieces
+
+    // The status changes: the new colour runs over the sphere behind a bright, slightly wavy edge.
+    float place = 0.5 + 0.5 * vDir.y * uDirection + 0.05 * noise(vDir * 3.0); // 0 = where it starts, 1 = where it ends
+    float ahead = uChange * 1.3 - 0.15 - place; // above 0: the edge has already passed here
+    float isMoving = min(1.0, 8.0 * uChange) * min(1.0, 8.0 * (1.0 - uChange));
+    float edge = exp(-ahead * ahead * 160.0) * isMoving * uFlare;
+    vec3 stateColor = mix(uOldColor, uColor, smoothstep(-0.05, 0.05, ahead));
+    light += edge * (0.35 + 1.6 * line);
+
+    // Every call for a signal starts as a soft light that climbs the sphere.
+    float climb = (vDir.y + 1.2 - uCall * 5.0) * 4.0;
+    light += exp(-climb * climb) * line * 0.9 * uLost;
+
     if (!gl_FrontFacing) light *= 0.24; // the far side shows through, but dimmer
-    vec3 color = mix(uColor, vec3(1.0), clamp(line * vWave * 0.75, 0.0, 1.0));
+    vec3 color = mix(stateColor, vec3(1.0), clamp(line * vWave * 0.75 + edge * 0.6, 0.0, 1.0));
     gl_FragColor = vec4(color * light * uOpacity, 1.0);
   }
 `
@@ -111,16 +132,29 @@ export const glowVertex = /* glsl */ `
 `
 
 export const glowFragment = /* glsl */ `
-  uniform float uBeat, uOpacity, uBreak;
-  uniform vec3 uColor;
+  uniform float uBeat, uOpacity, uBreak, uChange, uShock, uCall, uLost;
+  uniform vec3 uColor, uOldColor;
   varying vec2 vUv;
   void main() {
     float r = length(vUv);
     float wide = pow(max(0.0, 1.0 - r), 2.4) * (0.20 + 0.10 * uBeat);
     float heart = exp(-r * r * 170.0) * (0.35 + 0.75 * uBeat) * (1.0 - 0.5 * uBreak);
+    heart *= 1.0 - 0.8 * uLost; // no light inside without a signal
     // A little random grain hides the visible steps that dark gradients get on screens.
     float grain = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
-    vec3 color = uColor * wide + mix(uColor, vec3(1.0), 0.55) * heart;
+    vec3 stateColor = mix(uOldColor, uColor, uChange);
+    vec3 color = stateColor * wide + mix(stateColor, vec3(1.0), 0.55) * heart;
+    // The ring of light that a status change sends out: fast at first, then slower and fainter.
+    float travelled = 1.0 - (1.0 - uShock) * (1.0 - uShock);
+    float fromRing = (r - travelled * 0.95) * mix(60.0, 34.0, travelled);
+    color += mix(uColor, vec3(1.0), 0.25) * exp(-fromRing * fromRing) * 0.42 * (1.0 - uShock);
+    // Looking for a signal: thin rings that fade before they reach anything.
+    float called = max(0.0, uCall - 0.3) / 0.7; // it leaves when the light has climbed the sphere
+    float reach = 0.2 + 0.42 * called;
+    float fromCall = (r - reach) * 130.0;
+    float fromEcho = (r - reach + 0.035) * 130.0;
+    float call = exp(-fromCall * fromCall) + 0.5 * exp(-fromEcho * fromEcho);
+    color += uColor * call * 0.55 * smoothstep(0.0, 0.15, called) * (1.0 - called) * uLost;
     gl_FragColor = vec4((color + grain * step(r, 1.0) * (1.0 - r)) * uOpacity, 1.0);
   }
 `
@@ -171,7 +205,7 @@ export const barVertex = /* glsl */ `
 
 export const barFragment = /* glsl */ `
   uniform vec3 uUp, uDown, uNone;
-  uniform float uPhase, uUnroll, uAlive, uSamples;
+  uniform float uPhase, uUnroll, uAlive, uSamples, uShock, uLost;
   uniform sampler2D uLine; // the height of the chart's line over time, one pixel per moment
   varying float vKind, vUp, vTime, vSpace, vHeight;
   void main() {
@@ -191,6 +225,10 @@ export const barFragment = /* glsl */ `
     // A spark runs through time with every beat, and arrives at "now".
     float d = (vTime - uPhase * 1.15) * 16.0;
     light += exp(-d * d) * 0.75 * uAlive * (1.0 - 0.6 * uUnroll);
+    // A status change also runs through the checks, from "now" back to the oldest.
+    float back = (1.0 - vTime - uShock * 1.2) * 7.0;
+    light += exp(-back * back) * 0.9 * (1.0 - uShock) * (1.0 - uUnroll);
+    light *= 1.0 - 0.4 * uLost * (1.0 - uUnroll); // old checks step back: they say nothing about now
     light *= vSpace * mix(1.0, 0.42, uUnroll); // behind the chart's line they step back
     gl_FragColor = vec4(color * light, 1.0);
   }

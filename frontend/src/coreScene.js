@@ -21,6 +21,18 @@ const TOUCH_SIZE = 0.75 // how far around the mouse plates are lifted (the spher
 const LIFT_SPEED = 9
 const SETTLE_SPEED = 1.8
 
+// When the status changes, the new colour runs over the core. seconds: how long that takes.
+// direction: 1 = from the bottom up, -1 = from the top down. flare: how bright the moving edge is.
+const CHANGES = {
+  up: { seconds: 1.7, direction: 1, flare: 1 },
+  down: { seconds: 1.1, direction: -1, flare: 0.8 },
+  unknown: { seconds: 2.8, direction: -1, flare: 0.25 },
+}
+const FIRST_BEAT = 0.8 // the heart starts when a change to "up" is this far (0..1)
+const REPAIR_SECONDS = 0.9 // from down to up: the plates come home first, then the core lights up
+const CALL_SECONDS = 4.5 // without a signal the core calls for an answer this often
+const SHOCK_SECONDS = 1.5 // how long the ring of light travels
+
 const MAX_PIXELS = 6_000_000 // per picture; more gets slow on ordinary graphics cards
 
 export const BAR_COUNT = 168
@@ -125,6 +137,16 @@ export function createCoreScene(container, labels, still) {
     uPhase: { value: 0 },
     uBreak: { value: still ? 0 : 1.6 }, // start in pieces, then come together
     uColor: { value: colors.unknown.clone() },
+    uOldColor: { value: colors.unknown.clone() },
+    uChange: { value: 1 }, // 0 = the old colour everywhere, 1 = the new one everywhere
+    uDirection: { value: 1 },
+    uFlare: { value: 0 },
+    uShock: { value: 1 }, // the ring of light: 0 = starts, 1 = gone
+    uLost: { value: 0 }, // 1 = no signal: weak, broken lines
+    uGlitch: { value: 0 }, // how far slices of the core jump sideways
+    uClock: { value: 0 }, // real seconds (uTime almost stops without a signal)
+    uCall: { value: 1 }, // the faint ring that looks for a signal: 0 = starts, 1 = gone
+    uAlive: { value: 0 }, // 0 = the heart stands still, 1 = it beats
     uOpacity: { value: 1 },
     uUnroll: { value: 0 },
   }
@@ -146,7 +168,7 @@ export function createCoreScene(container, labels, still) {
     uniforms: {
       ...shared,
       uUp: { value: colors.up }, uDown: { value: colors.down }, uNone: { value: colors.unknown },
-      uMorph: { value: 1 }, uGrow: { value: still ? 1 : 0 }, uAlive: { value: 0 },
+      uMorph: { value: 1 }, uGrow: { value: still ? 1 : 0 },
       uRadius: { value: RING_RADIUS }, uSweep: { value: RING_SWEEP }, uRingHeight: { value: RING_HEIGHT },
       uFlatLength: { value: 10 }, uFlatHeight: { value: 2 }, uBars: { value: BAR_COUNT },
       uLine: { value: line }, uSamples: { value: LINE_SAMPLES },
@@ -165,6 +187,8 @@ export function createCoreScene(container, labels, still) {
   let kind = null // 'up', 'down' or 'unknown'; null until the first show()
   let period = 1.5
   let phase = 0
+  let waited = 0 // seconds since the signal was lost
+  let change = 1 // like uChange, but below 0 it is still waiting to start
   let shownKey = null
   const view = { width: 1, height: 1, worldPerPixel: 1 }
   const mouse = new Vector2(0, 0) // -1..1 from the middle of the screen
@@ -174,6 +198,18 @@ export function createCoreScene(container, labels, still) {
   const hit = new Vector3()
   const labelPoint = new Vector3()
   let mouseOnPage = false
+
+  // The status is different from the one on screen: start the animation from the old to the new one.
+  function startChange(state) {
+    const { seconds, direction, flare } = CHANGES[state]
+    shared.uOldColor.value.lerp(shared.uColor.value, clamp(change, 0, 1)) // also right halfway through a change
+    shared.uColor.value.copy(colors[state])
+    shared.uDirection.value = direction
+    shared.uFlare.value = flare
+    change = state === 'up' && kind === 'down' ? -REPAIR_SECONDS / seconds : 0
+    if (state === 'down') shared.uShock.value = 0
+    if (state === 'unknown') waited = 0
+  }
 
   // Tell the scene what to show. slots: the BAR_COUNT slices from history.js intoSlots().
   // lineMs: the LINE_SAMPLES heights from sampleLine().
@@ -204,6 +240,7 @@ export function createCoreScene(container, labels, still) {
     })
     peak.needsUpdate = true
     line.needsUpdate = true
+    if (state !== kind && !still) startChange(state)
     kind = state
     period = beatSeconds(responseMs)
     shownKey = key
@@ -235,6 +272,25 @@ export function createCoreScene(container, labels, still) {
     element.style.opacity = clamp(1 - unroll * 4, 0, 1) * smoothstep(barMaterial.uniforms.uGrow.value, 0.8, 1)
   }
 
+  // "No signal": a strong glitch when the connection breaks. After that the core keeps calling:
+  // a faint ring goes out, nothing answers, and there is a short crackle.
+  function loseSignal(dt) {
+    const isLost = kind === 'unknown'
+    if (still) {
+      shared.uLost.value = Number(isLost)
+      return
+    }
+    shared.uClock.value = (shared.uClock.value + dt) % 1000 // small numbers stay exact on graphics cards
+    shared.uLost.value = damp(shared.uLost.value, Number(isLost), isLost ? 1.6 : 3, dt)
+    waited += dt
+    const breaking = clamp(1 - waited / 1.3, 0, 1)
+    const calling = waited - CHANGES.unknown.seconds // below 0: the colour is still draining away
+    const inCall = calling > 0 ? calling % CALL_SECONDS : 0
+    shared.uCall.value = isLost && calling > 0 ? Math.min(1, inCall / 2.4) : 1
+    const crackle = inCall > 2.9 && inCall < 3.3 ? 0.4 : 0
+    shared.uGlitch.value = damp(shared.uGlitch.value, isLost ? Math.max(breaking, crackle) : 0, 18, dt)
+  }
+
   // Move everything a little (dt = seconds since the last frame) and draw one picture.
   function draw(dt) {
     const world = view.worldPerPixel
@@ -257,25 +313,41 @@ export function createCoreScene(container, labels, still) {
     if (isPast) return
 
     // damp() moves a value towards its target smoothly, at the same speed on slow and fast screens.
-    const breakTarget = kind === 'down' ? 0.5 : 0
+    // Going down: the plates first burst far out, then hang there broken.
+    const isBursting = kind === 'down' && change < 0.3
+    const breakTarget = kind === 'down' ? (isBursting ? 1.3 : 0.5) : 0
     if (still) {
       shared.uBreak.value = breakTarget
       shared.uColor.value.copy(colors[kind])
     } else {
-      shared.uBreak.value = damp(shared.uBreak.value, breakTarget, 2.6, dt)
-      shared.uColor.value.lerp(colors[kind], 1 - Math.exp(-4 * dt))
+      shared.uBreak.value = damp(shared.uBreak.value, breakTarget, isBursting ? 7 : 2.6, dt)
+      const before = change
+      change = Math.min(1, change + dt / CHANGES[kind].seconds)
+      shared.uShock.value = Math.min(1, shared.uShock.value + dt / SHOCK_SECONDS)
+      if (kind === 'up' && before < FIRST_BEAT && change >= FIRST_BEAT) {
+        // The light has reached the top: the first heartbeat, and it sends out a ring of light.
+        phase = 0
+        shared.uAlive.value = 1
+        shared.uShock.value = 0
+      }
       bar.uMorph.value = damp(bar.uMorph.value, 1, 5, dt)
       bar.uGrow.value = Math.min(1, bar.uGrow.value + dt / 2.2)
     }
-    // No signal = no heartbeat, and time stands still.
-    const alive = kind === 'unknown' ? 0 : 1
+    shared.uChange.value = clamp(change, 0, 1)
+    loseSignal(dt)
+    // No signal = no heartbeat, and time almost stands still. The heart slows down softly instead of stopping
+    // at once, and on the way to "up" it rests until the first beat.
+    const isResting = kind === 'unknown' || (kind === 'up' && change < FIRST_BEAT)
+    shared.uAlive.value = still ? Number(!isResting) : damp(shared.uAlive.value, isResting ? 0 : 1, kind === 'unknown' ? 1.3 : 5, dt)
+    const alive = shared.uAlive.value
     phase = (phase + (alive * dt) / period) % 1
-    shared.uTime.value += dt * (alive ? 1 : 0.12)
-    shared.uPhase.value = alive ? phase : -1
-    shared.uBeat.value = damp(shared.uBeat.value, alive * beatShape(phase), 30, dt)
+    shared.uTime.value += dt * lerp(0.12, 1, alive)
+    shared.uPhase.value = phase
+    // The first beat is stronger: the ring of light adds to it while it is young.
+    const firstBeat = kind === 'up' ? 0.7 * (1 - shared.uShock.value) ** 3 : 0
+    shared.uBeat.value = damp(shared.uBeat.value, alive * beatShape(phase) * (1 + firstBeat), 30, dt)
     shared.uUnroll.value = unroll
-    shared.uOpacity.value = (1 - unroll) * (alive ? 1 : 0.75)
-    bar.uAlive.value = alive
+    shared.uOpacity.value = (1 - unroll) * lerp(0.75, 1, alive)
 
     tilt.x = damp(tilt.x, mouse.x, 3, dt)
     tilt.y = damp(tilt.y, mouse.y, 3, dt)

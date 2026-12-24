@@ -76,4 +76,13 @@
 - Checked on a real phone. Fixed there: the ball blinked while scrolling (resizing empties the canvas, so it now redraws at once), the ball was blurry (pixel ratio was capped at 1.75, now there is a total pixel limit), and the chart line was too thick on small screens.
 - README added with a screenshot (test data) and setup steps.
 - Before deploy: move `SECRET_KEY` and `DEBUG` out of `settings.py` into environment variables; the current key is public on GitHub.
-- Next step: merge the dashboard PR. Then Docker + docker-compose with PostgreSQL.
+- Dashboard PR #5 merged.
+
+## 2026-12-25 — Status animations (branch `status-animation`)
+
+- Every status change now has its own animation: waking up, breaking apart, repairing, and losing the signal (glitch, then faint calls without an answer). See `CHANGES` in `coreScene.js` and `frontend/DESIGN.md`.
+- A test button plays the changes one by one. It exists only with `npm run dev` (`import.meta.env.DEV`), not in the published site.
+- Learned: React only passes the new state; the scene compares it with the old one and picks the animation. "No signal" means nobody checked in the last 15 minutes.
+- Not checked: the new animations on a real phone.
+- Decided: customer accounts and an "Add website" button come after deploying (version 2).
+- Next step: Docker + docker-compose with PostgreSQL.

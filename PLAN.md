@@ -72,7 +72,7 @@ Free-tier limits change. Recheck the provider's pricing page before deploying.
 
 ### Week 2 (7 Dec): Alerts, dashboard, Docker
 - [x] Discord "down" / "recovered" alerts with no repeat spam
-- [ ] React dashboard: current status + timeline of checks
+- [x] React dashboard: current status + timeline of checks
 - [ ] Docker + docker-compose with local PostgreSQL, secrets in environment variables
 - [ ] Job track: **start applying, 3 per week from now on**
 
