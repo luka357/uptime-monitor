@@ -78,7 +78,8 @@ a:hover {
 /* --- The 3D core: stays behind the page while it scrolls --- */
 .core {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 100lvh; /* the height without the phone's address bar, so it doesn't resize when that hides */
   z-index: -1;
   overflow: hidden;
   animation: fade-in 0.8s both;
@@ -550,6 +551,10 @@ h3 {
   }
 }
 @media (max-width: 600px) {
+  /* The same number of points in a third of the width: a thinner line keeps the details apart. */
+  .hb-line {
+    stroke-width: 1.1;
+  }
   .clock {
     display: none;
   }

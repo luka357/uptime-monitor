@@ -73,7 +73,7 @@
 - Learned: React decides what to show and the scene draws it; why an old check can't prove "is up"; code splitting with `lazy()`.
 - Moved the key numbers out of the first screen into their own section (`Numbers.jsx`): uptime with one block per hour/day, and average response compared with the last, fastest and slowest. One failed check is drawn bigger than its real share so it stays visible; the text has the exact numbers.
 - Fixed: after a fast jump down the page, the 3D core stayed frozen behind the text.
-- Not checked: a real phone.
+- Checked on a real phone. Fixed there: the ball blinked while scrolling (resizing empties the canvas, so it now redraws at once), the ball was blurry (pixel ratio was capped at 1.75, now there is a total pixel limit), and the chart line was too thick on small screens.
 - README added with a screenshot (test data) and setup steps.
 - Before deploy: move `SECRET_KEY` and `DEBUG` out of `settings.py` into environment variables; the current key is public on GitHub.
 - Next step: merge the dashboard PR. Then Docker + docker-compose with PostgreSQL.

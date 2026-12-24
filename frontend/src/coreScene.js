@@ -21,6 +21,8 @@ const TOUCH_SIZE = 0.75 // how far around the mouse plates are lifted (the spher
 const LIFT_SPEED = 9
 const SETTLE_SPEED = 1.8
 
+const MAX_PIXELS = 6_000_000 // per picture; more gets slow on ordinary graphics cards
+
 export const BAR_COUNT = 168
 export const LINE_SAMPLES = BAR_COUNT * 12 // about one per pixel on a wide screen
 
@@ -212,11 +214,14 @@ export function createCoreScene(container, labels, still) {
     view.width = container.clientWidth
     view.height = container.clientHeight
     view.worldPerPixel = (2 * CAMERA_DISTANCE * Math.tan(MathUtils.degToRad(CAMERA_ANGLE / 2))) / view.height
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
+    // Draw with every real pixel of the screen (a phone has about 3 per CSS pixel), or the core is blurry.
+    // Only when that is more than MAX_PIXELS in total, on big sharp monitors, draw a bit less.
+    const affordable = Math.sqrt(MAX_PIXELS / (view.width * view.height))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, affordable))
     renderer.setSize(view.width, view.height)
     camera.aspect = view.width / view.height
     camera.updateProjectionMatrix()
-    if (still && kind) draw(0)
+    if (kind) draw(0) // resizing empties the canvas: draw again at once, or it blinks
   }
 
   // Put a label at one end of the ring. side: -1 = oldest check, 1 = now.
