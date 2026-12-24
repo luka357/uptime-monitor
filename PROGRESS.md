@@ -74,4 +74,6 @@
 - Moved the key numbers out of the first screen into their own section (`Numbers.jsx`): uptime with one block per hour/day, and average response compared with the last, fastest and slowest. One failed check is drawn bigger than its real share so it stays visible; the text has the exact numbers.
 - Fixed: after a fast jump down the page, the 3D core stayed frozen behind the text.
 - Not checked: a real phone.
-- Next step: README screenshot (fake data, say so), push `dashboard`, open the PR. Then Docker + docker-compose with PostgreSQL.
+- README added with a screenshot (test data) and setup steps.
+- Before deploy: move `SECRET_KEY` and `DEBUG` out of `settings.py` into environment variables; the current key is public on GitHub.
+- Next step: merge the dashboard PR. Then Docker + docker-compose with PostgreSQL.
