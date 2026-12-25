@@ -31,7 +31,7 @@ services:
         value: "24" # the same as in the GitHub tests
     routes:
       # The browser only talks to the page's address; Render passes /api/... on to Django.
-      # If Render gives the backend another address, change it here.
+      # Render added "-2all" because the simple name was already taken.
       - type: rewrite
         source: /api/*
-        destination: https://uptime-monitor-api.onrender.com/api/*
+        destination: https://uptime-monitor-api-2all.onrender.com/api/*
