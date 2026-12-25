@@ -31,7 +31,7 @@ Budget is **zero**: free tiers only, no credit card.
 | Backend | Python, Django + Django REST Framework | Luka already knows it |
 | Database | **Neon** PostgreSQL (free plan) | 1 GB per project, no expiry, pgvector included. Not Render Postgres: free Render databases expire after 30 days |
 | Backend hosting | **Render** free web service (deploy from GitHub, Dockerfile) | Sleeps after 15 min without traffic, ~1 min to wake. 750 free hours/month = one always-on service |
-| Scheduler for checks | **Cloudflare Workers** Cron Trigger (free plan), every 5 min | A ~15-line JavaScript Worker that calls Django's `/api/run-checks/` endpoint with a secret token. Django does the checking, saving and alerting in Python. The 5-min call also keeps the Render service awake. Free plan: 5 cron triggers per account |
+| Scheduler for checks | **Cloudflare Workers** Cron Trigger (free plan), every 12 min | A ~15-line JavaScript Worker that calls Django's `/api/run-checks/` endpoint with a secret token. Django does the checking, saving and alerting in Python. The 12-min call also keeps the Render service awake (it sleeps after 15). Not every 5 min: Neon's free plan has 400 hours a month at the smallest size and Neon sleeps after 5 quiet minutes, so it would never sleep and would run out after about 17 days. Free plan: 5 cron triggers per account |
 | Frontend | React (Vite), deployed as a **Render static site** | Static sites are free and never sleep |
 | Alerts | **Discord** webhook | Free. A webhook URL is a secret: anyone who has it can post to the channel, so keep it in an environment variable |
 | LLM + embeddings (Projects B, C) | Google Gemini API, free tier | Already used in Spotly. Keep all AI calls in one module so the provider can be swapped |
@@ -78,7 +78,7 @@ Free-tier limits change. Recheck the provider's pricing page before deploying.
 
 ### Week 3 (14 Dec): Deploy and finish
 - [ ] Create Neon database; deploy Django to Render; deploy React as a Render static site
-- [ ] Cloudflare Worker cron calls `/api/run-checks/` every 5 minutes; confirm checks arrive
+- [ ] Cloudflare Worker cron calls `/api/run-checks/` every 12 minutes; confirm checks arrive
 - [x] GitHub Actions: tests run on every push
 - [ ] README: demo GIF, architecture diagram, setup, "what broke and how I fixed it"
 - [ ] Record a 2-minute spoken explanation of the project

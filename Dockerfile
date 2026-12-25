@@ -25,6 +25,7 @@ RUN SECRET_KEY=only-for-this-build python manage.py collectstatic --noinput
 RUN useradd --no-create-home app
 USER app
 
-# What a container does when it starts. Hosts like Render choose the port with PORT.
+# What a container does when it starts: update the tables, then run Django.
+# If the tables can't be updated, it stops here. Hosts like Render choose the port with PORT.
 # timeout: one run-checks request may wait 10 seconds for every slow site.
-CMD ["sh", "-c", "exec gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2 --timeout 120"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2 --timeout 120 --no-control-socket"]

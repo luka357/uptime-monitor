@@ -8,8 +8,8 @@ export const CHART_TOP = 28
 export const CHART_BOTTOM = 34
 
 // Neighbouring points further apart than this are a gap (no checks), so we don't join them.
-// 15 min = 3 missed checks in a row (the cron runs every 5 min).
-export const GAP_MS = { minute: 15 * 60 * 1000, hour: 2 * 60 * 60 * 1000 }
+// 30 min = 2 missed checks in a row (the cron runs every 12 min).
+export const GAP_MS = { minute: 30 * 60 * 1000, hour: 2 * 60 * 60 * 1000 }
 
 // Give every point a pixel position. toX(time) and toY(ms) do the maths, baseline is the bottom.
 export function placePoints(points, toX, toY, baseline) {

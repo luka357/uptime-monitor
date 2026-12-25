@@ -228,3 +228,11 @@ def test_history_rejects_bad_days(client, site, days):
 
 def test_history_404_for_unknown_site(client, db):
     assert client.get("/api/sites/999/history/").status_code == 404
+
+
+def test_health_answers_without_the_database(client):
+    # No `db` fixture here: pytest-django fails this test if the view ever uses the database.
+    response = client.get("/api/health/")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}

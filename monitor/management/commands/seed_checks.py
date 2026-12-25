@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from monitor.models import Check, Site
 
-STEP_MINUTES = 5  # one check every 5 minutes, like the real cron
+STEP_MINUTES = 12  # one check every 12 minutes, like the real cron
 
 # How a normal, healthy site behaves. Each outage is (started how many hours ago, minutes long).
 HEALTHY = {
@@ -66,7 +66,7 @@ class Command(BaseCommand):
     Local development only. It refuses to run when DEBUG is off (production).
     """
 
-    help = "Add fake checks (one every 5 min, like the real cron) for every site. DEBUG only."
+    help = "Add fake checks (one every 12 min, like the real cron) for every site. DEBUG only."
 
     def add_arguments(self, parser):
         parser.add_argument("--hours", type=int, default=24, help="How far back to go (default 24).")

@@ -1,0 +1,37 @@
+# Tells Render what to run: the Django backend and the React page. Both are free.
+# "sync: false" = a secret: Render asks for the value, so it is never in this file.
+
+services:
+  - type: web
+    name: uptime-monitor-api
+    runtime: docker
+    plan: free
+    region: frankfurt # the same city as the Neon database
+    healthCheckPath: /api/health/
+    autoDeployTrigger: checksPass # a new version goes online only if the tests on GitHub pass
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true # Render makes a random one
+      - key: RUN_CHECKS_TOKEN
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DISCORD_WEBHOOK_URL
+        sync: false
+
+  - type: web
+    name: uptime-monitor
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "24" # the same as in the GitHub tests
+    routes:
+      # The browser only talks to the page's address; Render passes /api/... on to Django.
+      # If Render gives the backend another address, change it here.
+      - type: rewrite
+        source: /api/*
+        destination: https://uptime-monitor-api.onrender.com/api/*

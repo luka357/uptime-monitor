@@ -10,9 +10,9 @@ Checks websites, records if they are up and how fast they answer, sends a Discor
 
 ## The dashboard
 
-- The 3D core shows the selected site's state: it beats when the site is up, turns red and breaks apart when it is down, and goes grey and still when no check has arrived for 15 minutes.
+- The 3D core shows the selected site's state: it beats when the site is up, turns red and breaks apart when it is down, and goes grey and still when no check has arrived for 30 minutes.
 - The ring around it is the site's checks. Scrolling unrolls it into the response time chart.
-- 24 hours, 7 days or 30 days, with uptime, response times and outages. Refreshes every 30 seconds.
+- 24 hours, 7 days or 30 days, with uptime, response times and outages. Refreshes every 2 minutes while the tab is visible.
 - Works without 3D support, and shows a still picture to visitors who turned motion off.
 
 ## Built with

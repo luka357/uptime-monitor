@@ -27,7 +27,7 @@ def test_checks_are_spread_over_time(site, settings):
     call_command("seed_checks", hours=2)
 
     times = list(site.checks.values_list("checked_at", flat=True))  # newest first
-    assert len(times) == 25  # every 5 min for 2 hours, both ends included
+    assert len(times) == 11  # every 12 min for 2 hours, both ends included
     assert times[0] - times[-1] == timedelta(hours=2)
     assert timezone.now() - times[0] < timedelta(minutes=1)
 

@@ -36,6 +36,15 @@ DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 # 'a.com, b.com' -> ['a.com', 'b.com']
 ALLOWED_HOSTS = [host.strip() for host in os.environ.get('ALLOWED_HOSTS', '').split(',') if host.strip()]
 
+# Render sets RENDER and RENDER_EXTERNAL_HOSTNAME by itself, so this part runs only online.
+if os.environ.get('RENDER'):
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+    # Visitors use HTTPS, but Render passes the request to us as HTTP and notes the original here.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    # Send the login cookies only over HTTPS.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
 
 # Application definition
 
@@ -92,6 +101,18 @@ DATABASES = {
         conn_max_age=600,  # keep a connection open for up to 10 minutes instead of a new one per request
         conn_health_checks=True,  # but test it first: the database may have closed it
     )
+}
+
+
+# Print log messages and errors, also when DEBUG is off. A server collects what we print.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {'simple': {'format': '{levelname} {name}: {message}', 'style': '{'}},
+    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'simple'}},
+    'root': {'handlers': ['console'], 'level': 'INFO'},
+    # Django's own printer works only with DEBUG on. Without it, Django's messages go to "root".
+    'loggers': {'django': {'handlers': [], 'level': 'INFO'}},
 }
 
 
