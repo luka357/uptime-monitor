@@ -79,7 +79,7 @@ Free-tier limits change. Recheck the provider's pricing page before deploying.
 ### Week 3 (14 Dec): Deploy and finish
 - [ ] Create Neon database; deploy Django to Render; deploy React as a Render static site
 - [ ] Cloudflare Worker cron calls `/api/run-checks/` every 5 minutes; confirm checks arrive
-- [ ] GitHub Actions: tests run on every push
+- [x] GitHub Actions: tests run on every push
 - [ ] README: demo GIF, architecture diagram, setup, "what broke and how I fixed it"
 - [ ] Record a 2-minute spoken explanation of the project
 - [ ] LinkedIn post #1, pin the repo

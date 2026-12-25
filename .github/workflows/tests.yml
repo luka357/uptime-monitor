@@ -1,0 +1,60 @@
+# GitHub runs this on its own computers after every push, and shows a green check or a red cross.
+name: Tests
+
+on: push
+
+# This workflow only needs to read the code, so it gets no more rights than that.
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # A real PostgreSQL next to the tests, the same version as in compose.yml.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: only-for-tests
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
+    # Not secrets: this database and this key exist only for a minute, during the tests.
+    env:
+      SECRET_KEY: only-for-tests
+      DATABASE_URL: postgres://postgres:only-for-tests@localhost:5432/postgres
+
+    steps:
+      - uses: actions/checkout@v7 # download our code
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14" # the same as in the Dockerfile
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Check that no migration is missing
+        run: python manage.py makemigrations --check --dry-run
+      - run: python -m pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci # like npm install, but exactly the versions from package-lock.json
+      - run: npm run lint
+      - run: npm run build
