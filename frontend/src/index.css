@@ -26,7 +26,8 @@
 body {
   margin: 0;
 }
+/* Selected text has the colour of the site's state (--state is set by data-state, see App.css). */
 ::selection {
-  background: var(--up);
+  background: var(--state, var(--unknown));
   color: var(--bg);
 }
