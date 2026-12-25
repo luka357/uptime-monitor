@@ -107,4 +107,11 @@
 - Fixed: a white flash before the CSS arrives.
 - Learned: measure with a profiler before fixing speed.
 - Docker PR #7 merged.
-- Next step: merge this one, then GitHub Actions.
+- Loading PR #8 merged.
+
+## 2026-12-25 — GitHub Actions (branch `github-actions`)
+
+- `.github/workflows/tests.yml` runs after every push: backend tests on PostgreSQL 17 plus a check for missing migrations, and the frontend lint and build. First run green: 53 tests passed.
+- Pushing workflow files needed the extra `workflow` permission: `gh auth refresh -h github.com -s workflow`.
+- Learned: CI runs the tests on a clean computer, so it finds what only works on ours.
+- Next step: Neon database, then Render. Before that: `LOGGING`, CORS and the API address for the published frontend.
