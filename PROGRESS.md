@@ -126,3 +126,11 @@
 - The page reloads every 2 minutes, and not at all in a hidden tab.
 - 54 backend tests pass; the refresh was checked in a browser with a fake clock.
 - Next step: Render account, connect the project, add the secrets, make an admin user (no shell on the free plan), then the Cloudflare cron.
+
+## 2026-12-26 — Online on Render
+
+- Page: https://uptime-monitor-m0yv.onrender.com, backend: https://uptime-monitor-api-2all.onrender.com. The simple names belonged to other people, so Render added letters, and `render.yaml` had to forward `/api/*` to the real address (PR #12).
+- Checked online: health, sites, admin login page and its CSS, run-checks refuses without the token, and the page's `/api/` reaches Django. After sleeping, the first answer took 31 seconds.
+- Learned: if a secret is shown anywhere, replace it (rotate). The Neon password was changed.
+- Discord server "Uptime alerts" with #alerts and a webhook. No real alert tested yet.
+- Next step: Luka makes the online admin user (`createsuperuser` from his PC with `DATABASE_URL` set only in that window) and adds Spotly. Then the Cloudflare Worker cron every 12 minutes, then a real Discord alert test.
