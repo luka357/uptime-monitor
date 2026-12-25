@@ -62,8 +62,19 @@ Settings come from environment variables, which are read from `.env` on your own
 - `RUN_CHECKS_TOKEN`: the token for `POST /api/run-checks/`
 - `DISCORD_WEBHOOK_URL`: where alerts are sent
 
+### Or run the backend with Docker
+
+With [Docker](https://docs.docker.com/get-started/) you need no Python, and you get PostgreSQL instead of SQLite. Fill in `SECRET_KEY` and `POSTGRES_PASSWORD` in `.env`, stop `runserver` (both use port 8000), then:
+
+```
+docker compose up --build
+docker compose exec web python manage.py createsuperuser
+```
+
+Run the second command in another terminal. `docker compose down` stops everything and keeps the data. The frontend still starts with `npm run dev`.
+
 Run the backend tests with `.venv\Scripts\python -m pytest`.
 
 ## Not done yet
 
-Docker, PostgreSQL, deployment and scheduled checks. See [PLAN.md](PLAN.md).
+Deployment and scheduled checks. See [PLAN.md](PLAN.md).

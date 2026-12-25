@@ -1,0 +1,44 @@
+# Starts the backend and its database together: docker compose up --build
+# The settings come from .env (see .env.example).
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: uptime
+      POSTGRES_DB: uptime
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Fill in POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data # the data lives outside the container and survives it
+    healthcheck: # "started" is not "ready": the others wait until this succeeds
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U uptime"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # Creates or updates the tables, then stops. That is normal: its job is done.
+  migrate:
+    build: .
+    image: uptime-monitor
+    command: python manage.py migrate --noinput
+    env_file: .env
+    environment: &web-environment
+      # "db" is the name of the service above. Compose makes it work like an address.
+      DATABASE_URL: postgres://uptime:${POSTGRES_PASSWORD}@db:5432/uptime
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: uptime-monitor # the one that "migrate" builds
+    env_file: .env
+    environment: *web-environment
+    ports:
+      # Only this computer can open it. Another port: set WEB_PORT in .env.
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
