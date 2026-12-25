@@ -1,7 +1,7 @@
 // The 3D scene behind the page, in plain Three.js. No React here: PulseCore.jsx creates it and
 // tells it which site to show. Everything that moves is driven by the real checks.
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, Color, DataTexture, DoubleSide, Float32BufferAttribute, FloatType, Group, IcosahedronGeometry,
+  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FloatType, Group, IcosahedronGeometry,
   InstancedBufferAttribute, InstancedBufferGeometry, LinearSRGBColorSpace, MathUtils, Mesh,
   PerspectiveCamera, PlaneGeometry, Raycaster, RedFormat, Scene, ShaderMaterial, Sphere, Vector2, Vector3, WebGLRenderer,
 } from 'three'
@@ -58,10 +58,13 @@ function cssColor(name) {
 function makePlateSphere() {
   const CUTS = 6
   const plates = new IcosahedronGeometry(1, 3).attributes.position
-  const positions = []
-  const centers = []
-  const randoms = []
-  const numbers = []
+  // The final size is known, so the lists are made once at full length: much faster than growing them.
+  const corners = (plates.count / 3) * CUTS * CUTS * 3
+  const positions = new Float32Array(corners * 3)
+  const centers = new Float32Array(corners * 3)
+  const randoms = new Float32Array(corners)
+  const numbers = new Float32Array(corners)
+  let next = 0 // the corner we fill in next
   const plateCenters = []
   const a = new Vector3()
   const b = new Vector3()
@@ -78,10 +81,11 @@ function makePlateSphere() {
     // i steps along one side of the plate and j along the other.
     const add = (i, j) => {
       corner.copy(a).addScaledVector(b, i / CUTS).addScaledVector(c, j / CUTS).normalize()
-      positions.push(...corner)
-      centers.push(...center)
-      randoms.push(random)
-      numbers.push(plate / 3)
+      corner.toArray(positions, next * 3)
+      center.toArray(centers, next * 3)
+      randoms[next] = random
+      numbers[next] = plate / 3
+      next += 1
     }
     for (let i = 0; i < CUTS; i++) {
       for (let j = 0; j < CUTS - i; j++) {
@@ -92,10 +96,10 @@ function makePlateSphere() {
     }
   }
   const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('aCenter', new Float32BufferAttribute(centers, 3))
-  geometry.setAttribute('aRandom', new Float32BufferAttribute(randoms, 1))
-  geometry.setAttribute('aPlate', new Float32BufferAttribute(numbers, 1))
+  geometry.setAttribute('position', new BufferAttribute(positions, 3))
+  geometry.setAttribute('aCenter', new BufferAttribute(centers, 3))
+  geometry.setAttribute('aRandom', new BufferAttribute(randoms, 1))
+  geometry.setAttribute('aPlate', new BufferAttribute(numbers, 1))
   return { geometry, plateCenters }
 }
 
@@ -184,6 +188,7 @@ export function createCoreScene(container, labels, still) {
   const ring = new Group().add(bars)
   scene.add(heart, ring)
 
+  let isReady = false // true when the graphics card has prepared the shaders
   let kind = null // 'up', 'down' or 'unknown'; null until the first show()
   let period = 1.5
   let phase = 0
@@ -240,11 +245,16 @@ export function createCoreScene(container, labels, still) {
     })
     peak.needsUpdate = true
     line.needsUpdate = true
-    if (state !== kind && !still) startChange(state)
+    if (kind === null) {
+      // The page just opened. Nothing has changed, so there is no story to play: only the pieces come together.
+      shared.uOldColor.value.copy(colors[state])
+      shared.uColor.value.copy(colors[state])
+      waited = CHANGES.unknown.seconds
+    } else if (state !== kind && !still) startChange(state)
     kind = state
     period = beatSeconds(responseMs)
     shownKey = key
-    if (still) draw(0)
+    if (still && isReady) draw(0)
   }
 
   function resize() {
@@ -258,7 +268,7 @@ export function createCoreScene(container, labels, still) {
     renderer.setSize(view.width, view.height)
     camera.aspect = view.width / view.height
     camera.updateProjectionMatrix()
-    if (kind) draw(0) // resizing empties the canvas: draw again at once, or it blinks
+    if (kind && isReady) draw(0) // resizing empties the canvas: draw again at once, or it blinks
   }
 
   // Put a label at one end of the ring. side: -1 = oldest check, 1 = now.
@@ -421,13 +431,21 @@ export function createCoreScene(container, labels, still) {
     renderer.setAnimationLoop((time) => {
       const dt = Math.min(0.05, (time - last) / 1000)
       last = time
-      if (kind) draw(dt)
+      if (kind && isReady) draw(dt)
     })
   }
+  // Preparing the shaders takes a moment. Doing it in the background keeps the page from freezing meanwhile.
+  let isDestroyed = false
+  renderer.compileAsync(scene, camera).then(() => {
+    if (isDestroyed) return
+    isReady = true
+    if (kind) draw(0)
+  })
 
   return {
     show,
     destroy() {
+      isDestroyed = true
       renderer.setAnimationLoop(null)
       observer.disconnect()
       document.querySelector('.heartbeat svg')?.style.removeProperty('opacity') // no scene: the chart must be visible
