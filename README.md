@@ -1,5 +1,7 @@
 # Uptime Monitor
 
+[![Tests](https://github.com/luka357/uptime-monitor/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/luka357/uptime-monitor/actions/workflows/tests.yml)
+
 Checks websites, records if they are up and how fast they answer, sends a Discord alert when one goes down or recovers, and shows the history on a live dashboard.
 
 ![The dashboard: "SPOTLY IS UP" next to a glowing 3D sphere with a ring of bars around it](docs/dashboard.png)
