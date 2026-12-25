@@ -161,6 +161,7 @@ export default function App() {
   const selected = sites.find((s) => s.id === selectedId) ?? sites[0]
   const getRealState = (site) => siteState(site.status.latest, now)
   const getState = (site) => (testStep !== null && site.id === selected.id ? TEST_STATES[testStep] : getRealState(site))
+  const pageState = selected && getState(selected).kind // colours selected text on the whole page
   // The range of the data on screen, which can be one click behind the buttons while loading.
   const range = RANGES.find((r) => r.days === data?.days)
 
@@ -174,17 +175,17 @@ export default function App() {
     <>
       {selected && (
         <Suspense fallback={null}>
-          <PulseCore site={selected} state={getState(selected).kind} loadedAt={data.loadedAt} />
+          <PulseCore site={selected} state={pageState} loadedAt={data.loadedAt} />
         </Suspense>
       )}
 
-      <header className="page-head">
+      <header className="page-head" data-state={pageState}>
         <h1>Uptime Monitor</h1>
         {sites.length > 0 && <p className="mono">{summaryText(sites.map((s) => getState(s).kind))}</p>}
         <p className="mono clock">{new Date(now).toISOString().slice(11, 19)} UTC</p>
       </header>
 
-      <main aria-busy={data !== null && data.days !== days && !error}>
+      <main data-state={pageState} aria-busy={data !== null && data.days !== days && !error}>
         {error && (
           <p className="notice" role="alert">
             Can't reach the API ({error}). {data ? `Showing data from ${formatTime(data.loadedAt)}.` : 'Is Django running?'}
