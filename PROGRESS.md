@@ -115,3 +115,14 @@
 - Pushing workflow files needed the extra `workflow` permission: `gh auth refresh -h github.com -s workflow`.
 - Learned: CI runs the tests on a clean computer, so it finds what only works on ours.
 - Next step: Neon database, then Render. Before that: `LOGGING`, CORS and the API address for the published frontend.
+
+## 2026-12-25 — Ready for Render (branch `render-deploy`)
+
+- Selection colour PR #10 merged. Neon project created in Frankfurt (PostgreSQL 17, no extras). Its address goes only into Render, never into `.env`: tests on our computer must not touch the real data.
+- `render.yaml` describes the Django backend and the React page. The page's address forwards `/api/...` to Django, so no CORS setup is needed. Not tested yet: only possible on Render.
+- `/api/health/` tells Render that Django is running. No answer for about a minute: Render restarts it. It doesn't use the database, so Neon can sleep.
+- Errors are printed to the log when `DEBUG` is off. HTTPS settings for the admin login. The container updates the tables itself when it starts, because free Render services have no other place for it.
+- Checks will run every 12 minutes, not 5. Neon's free 400 hours would run out in about 17 days at 5 minutes, and Render sleeps after 15. "No signal" now means no check for 30 minutes.
+- The page reloads every 2 minutes, and not at all in a hidden tab.
+- 54 backend tests pass; the refresh was checked in a browser with a fake clock.
+- Next step: Render account, connect the project, add the secrets, make an admin user (no shell on the free plan), then the Cloudflare cron.

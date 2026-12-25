@@ -3,7 +3,7 @@ import './App.css'
 import { formatAgo, formatDate, formatTime, formatUrl } from './format.js'
 import Heartbeat from './Heartbeat.jsx'
 import { findOutages } from './history.js'
-import { useDashboard, useNow, useTick } from './hooks.js'
+import { useDashboard, useNow, useRefresh } from './hooks.js'
 import Numbers from './Numbers.jsx'
 import SiteList from './SiteList.jsx'
 
@@ -13,8 +13,8 @@ import SiteList from './SiteList.jsx'
 const pulseCoreCode = import('./PulseCore.jsx').catch(() => ({ default: () => null }))
 const PulseCore = lazy(() => pulseCoreCode)
 
-const REFRESH_MS = 30 * 1000 // reload data every 30 s
-const STALE_MS = 15 * 60 * 1000 // no check for 15 min (3 missed cron runs) = "no signal"
+const REFRESH_MS = 2 * 60 * 1000 // reload data every 2 min; new checks come only every 12 min
+const STALE_MS = 30 * 60 * 1000 // no check for 30 min (2 missed cron runs) = "no signal"
 
 const RANGES = [
   { days: 1, label: '24h', text: 'last 24 hours' },
@@ -27,7 +27,7 @@ const UP = { kind: 'up', short: 'Up', headline: 'is up' }
 const DOWN = { kind: 'down', short: 'Down', headline: 'is down' }
 
 // What we can honestly say about a site right now. An old check proves nothing about now,
-// so after 15 minutes the answer is "no signal", whatever the last check said.
+// so after 30 minutes the answer is "no signal", whatever the last check said.
 function siteState(latest, now) {
   if (!latest) return { kind: 'unknown', short: 'No checks', headline: 'no checks' }
   if (now - new Date(latest.checked_at).getTime() > STALE_MS) {
@@ -153,13 +153,15 @@ export default function App() {
   const [days, setDays] = useState(1)
   const [selectedId, setSelectedId] = useState(null) // null = nothing clicked yet: show the first site
   const [testStep, setTestStep] = useState(null) // null = show the real state (see TestButton)
-  const refresh = useTick(REFRESH_MS) // changes every 30 s, which makes useDashboard reload
+  const refresh = useRefresh(REFRESH_MS) // changes every 2 min, which makes useDashboard reload
   const { data, error } = useDashboard(days, refresh)
   const now = useNow(1000) // re-render every second so "checked X ago" counts up
 
   const sites = data?.sites ?? []
   const selected = sites.find((s) => s.id === selectedId) ?? sites[0]
-  const getRealState = (site) => siteState(site.status.latest, now)
+  // Judge a check by its age when we loaded it. Otherwise, after a long time in a hidden tab, the old
+  // data would flash "no signal" until the new data arrives. If loading fails, its real age counts.
+  const getRealState = (site) => siteState(site.status.latest, error ? now : data.loadedAt)
   const getState = (site) => (testStep !== null && site.id === selected.id ? TEST_STATES[testStep] : getRealState(site))
   const pageState = selected && getState(selected).kind // colours selected text on the whole page
   // The range of the data on screen, which can be one click behind the buttons while loading.

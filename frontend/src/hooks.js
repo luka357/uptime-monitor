@@ -9,13 +9,25 @@ export async function getJson(url) {
   return response.json()
 }
 
-// A number that goes up by 1 every `ms` milliseconds.
+// A number that goes up by 1 every `ms` milliseconds, but only while the tab is visible.
 // Put it in an effect's dependency list to re-run that effect on a timer.
-export function useTick(ms) {
+// A hidden tab asks for nothing, so a forgotten one doesn't keep the free database awake.
+export function useRefresh(ms) {
   const [tick, setTick] = useState(0)
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), ms)
-    return () => clearInterval(id) // stop this timer when the component goes away
+    let last = Date.now()
+    function refreshIfDue() {
+      if (document.hidden || Date.now() - last < ms) return
+      last = Date.now()
+      setTick((t) => t + 1)
+    }
+    const id = setInterval(refreshIfDue, 1000)
+    document.addEventListener('visibilitychange', refreshIfDue) // back in the tab: don't wait
+    return () => {
+      // stop when the component goes away
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', refreshIfDue)
+    }
   }, [ms])
   return tick
 }

@@ -74,7 +74,7 @@ class SiteViewSet(viewsets.ReadOnlyModelViewSet):
     def history(self, request, pk=None):
         """GET /api/sites/<id>/history/?days=1: checks grouped into time buckets, oldest first.
 
-        1 day     -> one bucket per minute (in practice one per check, about 288 points)
+        1 day     -> one bucket per minute (in practice one per check, about 120 points)
         2-30 days -> one bucket per hour (at most 720 points)
         """
         site = self.get_object()
@@ -108,6 +108,15 @@ class SiteViewSet(viewsets.ReadOnlyModelViewSet):
             for b in buckets
         ]
         return Response({"days": days, "bucket": kind, "points": points})
+
+
+@api_view(["GET"])
+def health(request):
+    """GET /api/health/: Render asks this every few seconds to see if Django is running.
+
+    It must not use the database: these calls would never let the free Neon database sleep.
+    """
+    return Response({"status": "ok"})
 
 
 def token_is_valid(request):

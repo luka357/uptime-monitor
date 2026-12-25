@@ -15,7 +15,7 @@ Developers who build websites often. They should see the site's state in one sec
 |---|---|
 | Green, whole, beating | up; a slower site has a slower beat |
 | Red, broken into plates | down |
-| Grey, no beat | no check for 15+ minutes: we don't know |
+| Grey, no beat | no check for 30+ minutes: we don't know |
 
 Every change of state plays its own short story (`CHANGES` in `coreScene.js`):
 
