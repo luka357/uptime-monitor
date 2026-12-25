@@ -7,9 +7,11 @@ import { useDashboard, useNow, useTick } from './hooks.js'
 import Numbers from './Numbers.jsx'
 import SiteList from './SiteList.jsx'
 
-// lazy: the 3D code is big, so it's downloaded separately and the numbers are readable before it arrives.
-// If the download fails, we show nothing in its place and the page still works.
-const PulseCore = lazy(() => import('./PulseCore.jsx').catch(() => ({ default: () => null })))
+// The 3D code is big, so it's downloaded separately and the numbers are readable before it arrives.
+// The download starts right away, together with the data. If it fails, we show nothing in its place
+// and the page still works.
+const pulseCoreCode = import('./PulseCore.jsx').catch(() => ({ default: () => null }))
+const PulseCore = lazy(() => pulseCoreCode)
 
 const REFRESH_MS = 30 * 1000 // reload data every 30 s
 const STALE_MS = 15 * 60 * 1000 // no check for 15 min (3 missed cron runs) = "no signal"

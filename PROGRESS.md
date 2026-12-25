@@ -99,3 +99,12 @@
 - Learned: the data survives because it is in a volume, not in the container.
 - Next step: merge the Docker PR, then GitHub Actions / deploying (see PLAN.md).
 - For deploying: with `DEBUG` off, Django does not print errors to the log by default. Add a `LOGGING` setting.
+
+## 2026-12-25 — Smooth loading (branch `smooth-loading`)
+
+- Fixed: every refresh played the "signal lost" glitch. Opening the page is not a change, so now the pieces only come together.
+- Fixed: a 0.17 s freeze while loading. The profiler showed slow code that built the sphere, and it ran twice because of React StrictMode (development only). My first guess, the shaders, was wrong.
+- Fixed: a white flash before the CSS arrives.
+- Learned: measure with a profiler before fixing speed.
+- Docker PR #7 merged.
+- Next step: merge this one, then GitHub Actions.

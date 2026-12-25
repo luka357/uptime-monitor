@@ -9,33 +9,41 @@ export default function PulseCore({ site, state, loadedAt }) {
   const oldestRef = useRef(null)
   const nowRef = useRef(null)
   const sceneRef = useRef(null)
+  const latestRef = useRef(null) // what to show, for when the scene is ready later than the data
   const { id, history, status } = site
 
   // Build the scene once, and clean it up when the component goes away.
   useEffect(() => {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    try {
-      sceneRef.current = createCoreScene(boxRef.current, { oldest: oldestRef.current, now: nowRef.current }, still)
-    } catch (err) {
-      console.warn('No 3D on this device, showing the page without it.', err)
-    }
+    // Wait for the next frame, so the words are on screen first. It also skips the extra mount that
+    // React's StrictMode does during development: that one is cancelled before it builds anything.
+    const frame = requestAnimationFrame(() => {
+      try {
+        sceneRef.current = createCoreScene(boxRef.current, { oldest: oldestRef.current, now: nowRef.current }, still)
+        sceneRef.current.show(latestRef.current)
+      } catch (err) {
+        console.warn('No 3D on this device, showing the page without it.', err)
+      }
+    })
     return () => {
+      cancelAnimationFrame(frame)
       sceneRef.current?.destroy()
       sceneRef.current = null
     }
   }, [])
 
-  // Tell the scene when the data or the state changes. This effect runs after the one above.
+  // Tell the scene when the data or the state changes.
   useEffect(() => {
     const start = loadedAt - history.days * DAY_MS
-    sceneRef.current?.show({
+    latestRef.current = {
       key: `${id}-${history.days}`,
       state,
       slots: intoSlots(history.points, start, loadedAt, BAR_COUNT),
       lineMs: sampleLine(history.points, history.bucket, start, loadedAt, LINE_SAMPLES),
       slowest: slowestMs(history.points),
       responseMs: status.latest?.response_time_ms,
-    })
+    }
+    sceneRef.current?.show(latestRef.current)
   }, [id, state, history, status, loadedAt])
 
   return (
