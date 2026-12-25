@@ -1,0 +1,10 @@
+# Docker never sees these files, so they can't end up in the image.
+.env
+.git
+.venv
+db.sqlite3
+frontend
+docs
+**/__pycache__
+.pytest_cache
+staticfiles
