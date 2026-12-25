@@ -85,4 +85,17 @@
 - Learned: React only passes the new state; the scene compares it with the old one and picks the animation. "No signal" means nobody checked in the last 15 minutes.
 - Not checked: the new animations on a real phone.
 - Decided: customer accounts and an "Add website" button come after deploying (version 2).
-- Next step: Docker + docker-compose with PostgreSQL.
+- Animations PR #6 merged.
+
+## 2026-12-25 — Docker, all 4 steps (branch `docker`)
+
+- Step 1 (committed): `SECRET_KEY`, `DEBUG` and `ALLOWED_HOSTS` come from environment variables, locally from `.env` (`python-dotenv`). New secret key; the old one is public in the git history and no longer used. Without a key Django refuses to start; without `DEBUG` it is off.
+- Step 2 (committed): `Dockerfile`, `.dockerignore`, gunicorn (runs Django for real visitors) and whitenoise (admin CSS). The image builds and the admin login page opens in a container. The API gives an error there because the container has no database yet.
+- 53 backend tests pass.
+- Learned: an image is the packed program, a container is that program running. The code inside is a copy, so a code change needs a new image and a new container.
+- Step 3: `compose.yml` starts PostgreSQL, creates the tables (`migrate`), then starts Django. The database comes from `DATABASE_URL`; without it Django still uses SQLite. Checked: data survives `docker compose down`, and all 53 tests pass on PostgreSQL inside the container.
+- `docker compose down -v` also deletes the data. Don't add `-v` by accident.
+- Step 4: Luka started it himself, made an admin user and added a site.
+- Learned: the data survives because it is in a volume, not in the container.
+- Next step: merge the Docker PR, then GitHub Actions / deploying (see PLAN.md).
+- For deploying: with `DEBUG` off, Django does not print errors to the log by default. Add a `LOGGING` setting.

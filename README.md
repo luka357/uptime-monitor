@@ -35,10 +35,13 @@ You need Python, [uv](https://docs.astral.sh/uv/) and Node.js. The commands are 
 ```
 uv venv
 uv pip install -r requirements.txt
+copy .env.example .env
 .venv\Scripts\python manage.py migrate
 .venv\Scripts\python manage.py createsuperuser
 .venv\Scripts\python manage.py runserver
 ```
+
+Before `migrate`, open `.env` and fill in `SECRET_KEY` (the file explains how).
 
 Add a site at http://127.0.0.1:8000/admin/. Then start the frontend in a second terminal:
 
@@ -54,13 +57,24 @@ Open http://localhost:5173. To fill the dashboard with test data (this deletes a
 .venv\Scripts\python manage.py seed_checks --clear --demo --hours 720
 ```
 
-Environment variables, both optional locally:
+Settings come from environment variables, which are read from `.env` on your own computer. `.env.example` lists all of them. Optional locally:
 
 - `RUN_CHECKS_TOKEN`: the token for `POST /api/run-checks/`
 - `DISCORD_WEBHOOK_URL`: where alerts are sent
+
+### Or run the backend with Docker
+
+With [Docker](https://docs.docker.com/get-started/) you need no Python, and you get PostgreSQL instead of SQLite. Fill in `SECRET_KEY` and `POSTGRES_PASSWORD` in `.env`, stop `runserver` (both use port 8000), then:
+
+```
+docker compose up --build
+docker compose exec web python manage.py createsuperuser
+```
+
+Run the second command in another terminal. `docker compose down` stops everything and keeps the data. The frontend still starts with `npm run dev`.
 
 Run the backend tests with `.venv\Scripts\python -m pytest`.
 
 ## Not done yet
 
-Docker, PostgreSQL, deployment and scheduled checks. See [PLAN.md](PLAN.md).
+Deployment and scheduled checks. See [PLAN.md](PLAN.md).
