@@ -6,3 +6,7 @@ db.sqlite3
 .DS_Store
 .pytest_cache/
 staticfiles/
+
+# Cloudflare Wrangler: temporary files and local secrets
+.wrangler/
+.dev.vars
