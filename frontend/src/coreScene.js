@@ -35,7 +35,8 @@ const SHOCK_SECONDS = 1.5 // how long the ring of light travels
 const BIRTH_SECONDS = 2.8 // a new check: a beam of light that settles into its bar
 
 // The ring turns when you drag it: it rolls on after you let go, then comes back until "now" is in front.
-const ROLL_FRICTION = 1.6 // higher = it stops sooner
+const ROLL_FRICTION = 3 // higher = it stops sooner
+const MAX_ROLL_SPEED = 2.4 // radians per second. After a fast swipe it rolls on by about 45 degrees, never round and round
 const HOME_SPEED = 2.2 // how quickly it comes back
 const SWAY = 0.16 // without a visitor it turns gently left and right by this angle (radians). 0 = off
 const SWAY_SECONDS = 14 // once left, right and back
@@ -519,7 +520,7 @@ export function createCoreScene(container, labels, still) {
     const step = -(event.clientX - drag.x) / ringOnScreen().radius
     const seconds = Math.max(0.001, (event.timeStamp - drag.time) / 1000)
     spin += step
-    spinSpeed = clamp(lerp(spinSpeed, step / seconds, 0.4), -9, 9) // a mix with the last speed: less jumpy
+    spinSpeed = clamp(lerp(spinSpeed, step / seconds, 0.4), -MAX_ROLL_SPEED, MAX_ROLL_SPEED) // a mix with the last speed: less jumpy
     barUniforms.uSpin.value = spin
     drag.x = event.clientX
     drag.time = event.timeStamp
