@@ -366,8 +366,9 @@ export function createCoreScene(container, labels, still) {
     sinceDrag += dt
     spin += spinSpeed * dt
     spinSpeed *= Math.exp(-ROLL_FRICTION * dt)
-    // Home is the nearest full turn, so it never has to turn all the way back.
-    const home = Math.round(spin / (2 * Math.PI)) * 2 * Math.PI + SWAY * Math.sin((swayTime / SWAY_SECONDS) * 2 * Math.PI)
+    // Forget full turns: they look the same as none, but scrolling down would unwind them all at once.
+    spin -= Math.round(spin / (2 * Math.PI)) * 2 * Math.PI
+    const home = SWAY * Math.sin((swayTime / SWAY_SECONDS) * 2 * Math.PI)
     const isArriving = birth < 1 // a new check: come back quickly, so the visitor sees it
     spin = damp(spin, home, isArriving ? 6 : HOME_SPEED * smoothstep(sinceDrag, 0.5, 2.5), dt)
     barUniforms.uSpin.value = spin * (1 - smoothstep(unroll, 0, 0.5)) // the flat chart isn't turned
