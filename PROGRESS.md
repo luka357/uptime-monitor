@@ -133,4 +133,8 @@
 - Checked online: health, sites, admin login page and its CSS, run-checks refuses without the token, and the page's `/api/` reaches Django. After sleeping, the first answer took 31 seconds.
 - Learned: if a secret is shown anywhere, replace it (rotate). The Neon password was changed.
 - Discord server "Uptime alerts" with #alerts and a webhook. No real alert tested yet.
-- Next step: Luka makes the online admin user (`createsuperuser` from his PC with `DATABASE_URL` set only in that window) and adds Spotly. Then the Cloudflare Worker cron every 12 minutes, then a real Discord alert test.
+- Admin user made and Spotly added online.
+- `cloudflare/`: the timer. It calls `/api/run-checks/` with the secret token at :00, :12, :24, :36 and :48. The token is a Cloudflare secret, the same value as `RUN_CHECKS_TOKEN` on Render. Upload changes from that folder with `npx wrangler deploy`.
+- First automatic check arrived at 09:00 UTC: Spotly up, 1382 ms.
+- Learned: a wrong token is refused by Django (401), not by Cloudflare, and the page would show "no signal" after 30 minutes.
+- Next step: test a real Discord alert with a site that does not exist, then the README (demo GIF, diagram).
