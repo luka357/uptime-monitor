@@ -1,0 +1,11 @@
+// Settings for Wrangler, Cloudflare's tool that uploads worker.js.
+{
+  "name": "uptime-monitor-cron",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false, // no public address: only the timer can start it
+  "triggers": { "crons": ["*/12 * * * *"] }, // at minute 0, 12, 24, 36 and 48 of every hour
+  "observability": { "enabled": true }, // keep the logs
+  "vars": { "RUN_CHECKS_URL": "https://uptime-monitor-api-2all.onrender.com/api/run-checks/" }
+  // RUN_CHECKS_TOKEN is a secret, so it isn't here: npx wrangler secret put RUN_CHECKS_TOKEN
+}
