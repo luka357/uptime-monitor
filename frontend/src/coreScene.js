@@ -34,6 +34,12 @@ const CALL_SECONDS = 4.5 // without a signal the core calls for an answer this o
 const SHOCK_SECONDS = 1.5 // how long the ring of light travels
 const BIRTH_SECONDS = 2.8 // a new check: a beam of light that settles into its bar
 
+// The ring turns when you drag it: it rolls on after you let go, then comes back until "now" is in front.
+const ROLL_FRICTION = 1.6 // higher = it stops sooner
+const HOME_SPEED = 2.2 // how quickly it comes back
+const SWAY = 0.16 // without a visitor it turns gently left and right by this angle (radians). 0 = off
+const SWAY_SECONDS = 14 // once left, right and back
+
 const MAX_PIXELS = 6_000_000 // per picture; more gets slow on ordinary graphics cards
 
 export const BAR_COUNT = 168
@@ -178,6 +184,7 @@ export function createCoreScene(container, labels, still) {
     ...shared,
     uUp: { value: colors.up }, uDown: { value: colors.down }, uNone: { value: colors.unknown },
     uBirth: { value: 1 }, // the newest check's bar: 0 = not there yet, 1 = an ordinary bar
+    uSpin: { value: 0 }, // how far the ring is turned, in radians
     uNewest: { value: -1 }, // where that bar is: 0 = oldest, 1 = now
     uMorph: { value: 1 }, uGrow: { value: still ? 1 : 0 },
     uRadius: { value: RING_RADIUS }, uSweep: { value: RING_SWEEP }, uRingHeight: { value: RING_HEIGHT },
@@ -224,6 +231,11 @@ export function createCoreScene(container, labels, still) {
   const hit = new Vector3()
   const labelPoint = new Vector3()
   let mouseOnPage = false
+  let spin = 0 // the angle of the ring; 0 = "now" is in front
+  let spinSpeed = 0 // radians per second
+  let sinceDrag = 100 // seconds since the visitor let go
+  let swayTime = 0
+  let drag = null // while a finger or the mouse holds the ring: { id, startX, startY, x, isTurning }
 
   // The status is different from the one on screen: start the animation from the old to the new one.
   function startChange(state) {
@@ -302,13 +314,14 @@ export function createCoreScene(container, labels, still) {
 
   // Put a label at one end of the ring. side: -1 = oldest check, 1 = now.
   function placeLabel(element, side, unroll) {
-    const angle = (side * RING_SWEEP) / 2
+    const angle = (side * RING_SWEEP) / 2 + barUniforms.uSpin.value
+    const isInFront = smoothstep(-Math.cos(angle), -0.2, 0.4) // fades out behind the core
     labelPoint.set(Math.sin(angle) * RING_RADIUS, -0.16, -Math.cos(angle) * RING_RADIUS)
     ring.localToWorld(labelPoint).project(camera)
     const x = ((labelPoint.x + 1) / 2) * view.width
     const y = ((1 - labelPoint.y) / 2) * view.height
     element.style.transform = `translate(${x}px, ${y}px) translateX(-50%)`
-    element.style.opacity = clamp(1 - unroll * 4, 0, 1) * smoothstep(barUniforms.uGrow.value, 0.8, 1)
+    element.style.opacity = clamp(1 - unroll * 4, 0, 1) * smoothstep(barUniforms.uGrow.value, 0.8, 1) * isInFront
   }
 
   // "No signal": a strong glitch when the connection breaks. After that the core keeps calling:
@@ -328,6 +341,35 @@ export function createCoreScene(container, labels, still) {
     shared.uCall.value = isLost && calling > 0 ? Math.min(1, inCall / 2.4) : 1
     const crackle = inCall > 2.9 && inCall < 3.3 ? 0.4 : 0
     shared.uGlitch.value = damp(shared.uGlitch.value, isLost ? Math.max(breaking, crackle) : 0, 18, dt)
+  }
+
+  // Where the ring is on the screen, in pixels.
+  function ringOnScreen() {
+    return {
+      x: view.width / 2 + ring.position.x / view.worldPerPixel,
+      y: view.height / 2 - ring.position.y / view.worldPerPixel,
+      radius: (RING_RADIUS * ring.scale.x) / view.worldPerPixel,
+    }
+  }
+
+  function isOnRing(event) {
+    if (shared.uUnroll.value > 0.2 || event.target.closest?.('a, button, .letters > *')) return false
+    const { x, y, radius } = ringOnScreen()
+    return Math.hypot((event.clientX - x) / (radius * 1.2), (event.clientY - y) / (radius * 0.75)) < 1
+  }
+
+  // Turn the ring: by hand, then rolling on, then softly back home.
+  function turnRing(dt, alive, unroll) {
+    swayTime += dt * alive // without a signal it stands still
+    if (drag?.isTurning) return
+    sinceDrag += dt
+    spin += spinSpeed * dt
+    spinSpeed *= Math.exp(-ROLL_FRICTION * dt)
+    // Home is the nearest full turn, so it never has to turn all the way back.
+    const home = Math.round(spin / (2 * Math.PI)) * 2 * Math.PI + SWAY * Math.sin((swayTime / SWAY_SECONDS) * 2 * Math.PI)
+    const isArriving = birth < 1 // a new check: come back quickly, so the visitor sees it
+    spin = damp(spin, home, isArriving ? 6 : HOME_SPEED * smoothstep(sinceDrag, 0.5, 2.5), dt)
+    barUniforms.uSpin.value = spin * (1 - smoothstep(unroll, 0, 0.5)) // the flat chart isn't turned
   }
 
   // Move everything a little (dt = seconds since the last frame) and draw one picture.
@@ -426,6 +468,7 @@ export function createCoreScene(container, labels, still) {
       bar.uFlatLength.value = length
       bar.uFlatHeight.value = (chart.height - CHART_BOTTOM - CHART_TOP) * world
     }
+    if (!still) turnRing(dt, alive, unroll)
     const rest = 1 - unroll
     const ringSize = lerp(size, 1, unroll)
     ring.position.set(lerp(homeX, flat.x, unroll), lerp(homeY + scrolled * 0.55 - 0.3 * size, flat.y, unroll), 0)
@@ -457,7 +500,47 @@ export function createCoreScene(container, labels, still) {
     if (event.pointerType === 'touch') return // on phones a finger scrolls; don't tilt with it
     mouse.set((event.clientX / view.width) * 2 - 1, 1 - (event.clientY / view.height) * 2)
     mouseOnPage = true
+    if (!drag) document.body.style.cursor = isOnRing(event) ? 'grab' : ''
   }
+  function onDragStart(event) {
+    if (drag || event.button !== 0 || !isOnRing(event)) return
+    drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, time: event.timeStamp, isTurning: false }
+  }
+  function onDragMove(event) {
+    if (event.pointerId !== drag?.id) return
+    if (!drag.isTurning) {
+      // A finger that moves up or down wants to scroll. Only a sideways move turns the ring.
+      const sideways = Math.abs(event.clientX - drag.startX)
+      if (sideways < 6 || sideways < Math.abs(event.clientY - drag.startY)) return
+      drag.isTurning = true
+      document.body.style.cursor = 'grabbing'
+    }
+    // The front of the ring follows the finger, and the front moves left when the angle grows.
+    const step = -(event.clientX - drag.x) / ringOnScreen().radius
+    const seconds = Math.max(0.001, (event.timeStamp - drag.time) / 1000)
+    spin += step
+    spinSpeed = clamp(lerp(spinSpeed, step / seconds, 0.4), -9, 9) // a mix with the last speed: less jumpy
+    barUniforms.uSpin.value = spin
+    drag.x = event.clientX
+    drag.time = event.timeStamp
+  }
+  function onDragEnd(event) {
+    if (event.pointerId !== drag?.id) return
+    if (drag.isTurning) {
+      sinceDrag = 0
+      if (event.timeStamp - drag.time > 100) spinSpeed = 0 // held still before letting go: don't roll on
+    }
+    drag = null
+    document.body.style.cursor = ''
+  }
+  // Don't select text while turning the ring with the mouse.
+  function onSelectStart(event) {
+    if (drag) event.preventDefault()
+  }
+  const listeners = [
+    ['pointerdown', onDragStart], ['pointermove', onDragMove], ['pointerup', onDragEnd], ['pointercancel', onDragEnd],
+    ['selectstart', onSelectStart],
+  ]
   function onPointerLeave() {
     mouseOnPage = false
   }
@@ -468,6 +551,7 @@ export function createCoreScene(container, labels, still) {
   let last = 0
   if (!still) {
     window.addEventListener('pointermove', onPointerMove)
+    for (const [name, listener] of listeners) window.addEventListener(name, listener)
     document.documentElement.addEventListener('pointerleave', onPointerLeave)
     // Called before every screen refresh. The browser pauses it while the tab is hidden.
     renderer.setAnimationLoop((time) => {
@@ -492,6 +576,8 @@ export function createCoreScene(container, labels, still) {
       observer.disconnect()
       document.querySelector('.heartbeat svg')?.style.removeProperty('opacity') // no scene: the chart must be visible
       window.removeEventListener('pointermove', onPointerMove)
+      for (const [name, listener] of listeners) window.removeEventListener(name, listener)
+      document.body.style.cursor = ''
       document.documentElement.removeEventListener('pointerleave', onPointerLeave)
       for (const mesh of [core, shade, glow, bars, frontBars]) {
         mesh.geometry.dispose()

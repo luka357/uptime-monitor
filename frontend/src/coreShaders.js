@@ -176,7 +176,7 @@ export const barVertex = /* glsl */ `
   attribute vec2 aFrom, aTo; // x = height 0..1, y = kind (0 no checks, 1 up, 2 down)
   uniform float uMorph, uGrow, uUnroll, uRadius, uSweep;
   uniform float uFlatLength, uFlatHeight, uRingHeight, uBars;
-  uniform float uBirth, uNewest, uFront;
+  uniform float uBirth, uNewest, uFront, uSpin;
   varying float vKind, vUp, vTime, vSpace, vHeight, vBeam, vWave;
 
   void main() {
@@ -222,7 +222,11 @@ export const barVertex = /* glsl */ `
     vUp = position.y;
     vTime = aTime + position.x * 0.5 / uBars; // the exact moment under this side of the bar
     vHeight = position.y * share * grown;
-    vSpace = mix(0.35 + 0.65 * abs(cos(angle)), 1.0, uUnroll); // at the sides of the ring bars overlap: dim them
+    vSpace = mix(0.35 + 0.65 * abs(cos(angle + uSpin)), 1.0, uUnroll); // at the sides of the ring bars overlap: dim them
+    // Turn the whole ring around the core.
+    mat2 spin = mat2(cos(uSpin), sin(uSpin), -sin(uSpin), cos(uSpin));
+    base.xz = spin * base.xz;
+    moved.xz = spin * moved.xz;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(moved, 1.0);
     // Each half of the ring is drawn on its own: skip the bars of the other one. Flat bars are all in front.
     if (step(-0.0001, base.z) != uFront) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

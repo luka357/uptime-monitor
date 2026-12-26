@@ -31,6 +31,8 @@ The words change at once: nobody waits for an animation to read the status.
 
 When a new check arrives, a beam of light shoots up at "now" and settles into its bar, and a small wave runs through the older bars. Red if the check failed. It never plays for old checks (opening the page, choosing another site).
 
+The ring can be turned: a sideways swipe or a drag spins it, it rolls on, then "now" comes back to the front. By itself it only sways a little (`SWAY` in `coreScene.js`, 0 = off). It never spins all the time, because "now" would be hidden.
+
 Other motion: the pieces come together when the page opens, the title's letters rise in, the core follows the mouse.
 Visitors who turned motion off (`prefers-reduced-motion`) get one still picture.
 
