@@ -2,8 +2,9 @@ from unittest.mock import Mock, patch
 
 import pytest
 import requests
+from urllib3.exceptions import MaxRetryError, NameResolutionError
 
-from monitor.checks import check_all_sites, check_site, is_up_status
+from monitor.checks import check_all_sites, check_site, explain_error, is_up_status
 from monitor.models import Check, Site
 
 
@@ -54,7 +55,7 @@ def test_check_site_saves_down_check_on_timeout(mock_get, site):
     assert check.is_up is False
     assert check.status_code is None
     assert check.response_time_ms is None
-    assert "timed out" in check.error
+    assert check.error == "no answer within 10 seconds"
 
 
 @patch("monitor.checks.requests.get")
@@ -64,7 +65,30 @@ def test_check_site_saves_down_check_on_connection_error(mock_get, site):
     check = check_site(site)
 
     assert check.is_up is False
-    assert "name not resolved" in check.error
+    assert check.error == "could not connect"  # short, without the technical text
+
+
+# What requests raises when an address doesn't exist: the real reason is hidden inside.
+NOT_FOUND = requests.ConnectionError(
+    MaxRetryError(None, "/", reason=NameResolutionError("example.invalid", None, OSError("unknown")))
+)
+
+
+@pytest.mark.parametrize(
+    "exc, expected",
+    [
+        (NOT_FOUND, "address not found"),
+        (requests.ConnectionError("refused"), "could not connect"),
+        (requests.ConnectionError(), "could not connect"),
+        (requests.ConnectTimeout("slow"), "no answer within 10 seconds"),
+        (requests.ReadTimeout("slow"), "no answer within 10 seconds"),
+        (requests.exceptions.SSLError("bad certificate"), "secure connection (HTTPS) failed"),
+        (requests.TooManyRedirects("loop"), "too many redirects"),
+        (requests.RequestException("something else"), "the request failed"),
+    ],
+)
+def test_explain_error(exc, expected):
+    assert explain_error(exc) == expected
 
 
 @patch("monitor.checks.requests.get")

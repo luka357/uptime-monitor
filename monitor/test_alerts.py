@@ -40,8 +40,8 @@ def test_alert_message_for_down_and_up(site):
     down = Mock(is_up=False, error="HTTP 500")
     up = Mock(is_up=True, status_code=200, response_time_ms=539)
 
-    assert alert_message(site, down) == "🔴 Spotly is DOWN: HTTP 500 https://example.com/"
-    assert alert_message(site, up) == "🟢 Spotly is back UP (200, 539 ms) https://example.com/"
+    assert alert_message(site, down) == "🔴 Spotly is DOWN: HTTP 500\n<https://example.com/>"
+    assert alert_message(site, up) == "🟢 Spotly is back UP (200, 539 ms)\n<https://example.com/>"
 
 
 # --- check_site sends one alert per change, not one per check ---

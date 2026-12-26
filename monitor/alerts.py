@@ -18,10 +18,11 @@ def status_changed(previous, check):
 
 
 def alert_message(site, check):
-    """The text we post to Discord for this check."""
+    """The text we post to Discord for this check: what happened, then the address."""
+    link = f"<{site.url}>"  # < > tells Discord not to add a big preview of the page
     if check.is_up:
-        return f"🟢 {site.name} is back UP ({check.status_code}, {check.response_time_ms} ms) {site.url}"
-    return f"🔴 {site.name} is DOWN: {check.error} {site.url}"
+        return f"🟢 {site.name} is back UP ({check.status_code}, {check.response_time_ms} ms)\n{link}"
+    return f"🔴 {site.name} is DOWN: {check.error}\n{link}"
 
 
 def send_discord_message(text):

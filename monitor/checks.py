@@ -1,9 +1,13 @@
+import logging
 import time
 
 import requests
+from urllib3.exceptions import NameResolutionError
 
 from .alerts import notify_if_status_changed
 from .models import Check, Site
+
+logger = logging.getLogger(__name__)
 
 # How long to wait for a site before we call it "down" (in seconds).
 TIMEOUT_SECONDS = 10
@@ -14,6 +18,22 @@ def is_up_status(status_code):
     # 2xx = success, 3xx = redirect: both "up".
     # 4xx = client error, 5xx = server error: both "down".
     return 200 <= status_code < 400
+
+
+def explain_error(exc):
+    """Say in a few words why we got no answer. People read this in Discord and on the page."""
+    # The order matters: a timeout while connecting is also a ConnectionError, and so is an SSLError.
+    if isinstance(exc, requests.Timeout):
+        return f"no answer within {TIMEOUT_SECONDS} seconds"
+    if isinstance(exc, requests.exceptions.SSLError):
+        return "secure connection (HTTPS) failed"
+    if isinstance(exc, requests.TooManyRedirects):
+        return "too many redirects"
+    if isinstance(exc, requests.ConnectionError):
+        # requests hides the exact reason one level deeper, in the error it was made from.
+        reason = getattr(exc.args[0], "reason", None) if exc.args else None
+        return "address not found" if isinstance(reason, NameResolutionError) else "could not connect"
+    return "the request failed"
 
 
 def check_site(site):
@@ -31,11 +51,9 @@ def save_check(site):
         response = requests.get(site.url, timeout=TIMEOUT_SECONDS)
     except requests.RequestException as exc:
         # No HTTP response at all: DNS failure, refused connection, timeout, bad SSL...
-        return Check.objects.create(
-            site=site,
-            is_up=False,
-            error=str(exc)[:1000],
-        )
+        # The full technical text goes to the server's log, for the developer.
+        logger.warning("Check of %s failed: %s", site.name, exc)
+        return Check.objects.create(site=site, is_up=False, error=explain_error(exc))
 
     elapsed_ms = int((time.perf_counter() - start) * 1000)
     up = is_up_status(response.status_code)
