@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { BAR_COUNT, createCoreScene, LINE_SAMPLES } from './coreScene.js'
-import { DAY_MS, intoSlots, sampleLine, slowestMs } from './history.js'
+import { DAY_MS, intoSlots, newestSlot, sampleLine, slowestMs } from './history.js'
 
 // The bridge between React and the 3D scene. React decides WHAT to show (site, state, checks);
 // coreScene.js decides HOW it looks and moves, 60 times per second, without re-rendering React.
@@ -38,6 +38,8 @@ export default function PulseCore({ site, state, loadedAt }) {
     latestRef.current = {
       key: `${id}-${history.days}`,
       state,
+      checkId: status.latest?.id ?? null, // a new number = a new check has arrived
+      newest: newestSlot(history.points, start, loadedAt, BAR_COUNT),
       slots: intoSlots(history.points, start, loadedAt, BAR_COUNT),
       lineMs: sampleLine(history.points, history.bucket, start, loadedAt, LINE_SAMPLES),
       slowest: slowestMs(history.points),

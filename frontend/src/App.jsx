@@ -116,13 +116,25 @@ function Hero({ sites, site, getState, onSelect, now }) {
 // so it exists only with `npm run dev`: the published site doesn't contain it.
 const TEST_STATES = [NO_SIGNAL, UP, DOWN, UP]
 
-function TestButton({ step, realKind, onChange }) {
+// The site as if one more check had just arrived. number: how many test checks there are.
+function withTestCheck(site, number, isDown, loadedAt) {
+  const ms = 250 + ((number * 370) % 900) // every test check gets another height
+  const point = { time: new Date(loadedAt).toISOString(), checks: 1, down: Number(isDown), avg_response_ms: isDown ? null : ms }
+  return {
+    ...site,
+    status: { ...site.status, latest: { ...site.status.latest, id: `test-${number}` } },
+    history: { ...site.history, points: [...site.history.points, point] },
+  }
+}
+
+function TestButton({ step, realKind, onChange, onNewCheck }) {
   // Before the first click, continue from the real state.
   const current = step ?? TEST_STATES.findIndex((s) => s.kind === realKind)
   const next = (current + 1) % TEST_STATES.length
   return (
     <div className="test-button range" role="group" aria-label="Test the status animations">
       <button onClick={() => onChange(next)}>Test: {TEST_STATES[next].headline}</button>
+      <button onClick={onNewCheck}>Test: new check</button>
       {step !== null && <button onClick={() => onChange(null)}>Real status</button>}
     </div>
   )
@@ -153,6 +165,7 @@ export default function App() {
   const [days, setDays] = useState(1)
   const [selectedId, setSelectedId] = useState(null) // null = nothing clicked yet: show the first site
   const [testStep, setTestStep] = useState(null) // null = show the real state (see TestButton)
+  const [testChecks, setTestChecks] = useState(0) // how often "new check" was clicked
   const refresh = useRefresh(REFRESH_MS) // changes every 2 min, which makes useDashboard reload
   const { data, error } = useDashboard(days, refresh)
   const now = useNow(1000) // re-render every second so "checked X ago" counts up
@@ -164,6 +177,7 @@ export default function App() {
   const getRealState = (site) => siteState(site.status.latest, error ? now : data.loadedAt)
   const getState = (site) => (testStep !== null && site.id === selected.id ? TEST_STATES[testStep] : getRealState(site))
   const pageState = selected && getState(selected).kind // colours selected text on the whole page
+  const coreSite = testChecks ? withTestCheck(selected, testChecks, pageState === 'down', data.loadedAt) : selected
   // The range of the data on screen, which can be one click behind the buttons while loading.
   const range = RANGES.find((r) => r.days === data?.days)
 
@@ -177,7 +191,7 @@ export default function App() {
     <>
       {selected && (
         <Suspense fallback={null}>
-          <PulseCore site={selected} state={pageState} loadedAt={data.loadedAt} />
+          <PulseCore site={coreSite} state={pageState} loadedAt={data.loadedAt} />
         </Suspense>
       )}
 
@@ -224,7 +238,8 @@ export default function App() {
       </main>
 
       {import.meta.env.DEV && selected && (
-        <TestButton step={testStep} realKind={getRealState(selected).kind} onChange={setTestStep} />
+        <TestButton step={testStep} realKind={getRealState(selected).kind} onChange={setTestStep}
+          onNewCheck={() => setTestChecks((n) => n + 1)} />
       )}
     </>
   )
