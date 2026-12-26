@@ -148,5 +148,5 @@
 - Design fixes from Luka's phone photos (branch `phone-design`): the ball really sits inside the ring (back bars behind it, front bars before it), the ring no longer touches the title on phones, and a new site's chart begins at its first check instead of a long empty space.
 - PR #17 merged and online. Branch `spin-ring`: Luka's idea to move the columns around the ball. Swipe or drag turns the ring, and it sways gently by itself. Ask if he likes the swaying.
 - Branch `readme` (made on top of `spin-ring`): README rewritten with the live link, a moving demo (`docs/demo.webp`, test data), a diagram of all parts and "What broke, and how it was fixed". Luka must be able to tell each of those stories himself. Next: the 2-minute spoken explanation.
-- PRs #18 and #19 merged and online. Luka likes the swaying, but after a swipe the ring turned around too many times. Branch `calmer-ring`: it now rolls on by only about 45 degrees (`MAX_ROLL_SPEED`, `ROLL_FRICTION` in `coreScene.js`).
+- PRs #18 and #19 merged and online. Luka likes the swaying and how the ring rolls after a swipe, so both stay as they were.
 - The real problem Luka saw was another one: after turning the ring, scrolling down unwound every full turn at once, very fast. The code remembered full turns. Now it forgets them (`turnRing()` in `coreScene.js`). Same branch.
