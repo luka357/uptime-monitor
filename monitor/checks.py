@@ -1,6 +1,8 @@
 import logging
+import ssl
 import time
 
+import certifi
 import requests
 from urllib3.exceptions import NameResolutionError
 
@@ -56,6 +58,9 @@ def save_check(site):
         return Check.objects.create(site=site, is_up=False, error=explain_error(exc))
 
     elapsed_ms = int((time.perf_counter() - start) * 1000)
+    # response.elapsed stops when the answer begins. A big difference: the rest of the page came late.
+    first_ms = response.elapsed.total_seconds() * 1000
+    logger.info("Timing %s: answer began after %d ms, complete after %d ms", site.name, first_ms, elapsed_ms)
     up = is_up_status(response.status_code)
     return Check.objects.create(
         site=site,
@@ -66,6 +71,18 @@ def save_check(site):
     )
 
 
+def log_own_speed():
+    """Time a small fixed task (reading the HTTPS certificates) that uses only our own computer.
+
+    It normally takes about 10 ms. If it is much slower at the start of a run, a slow first check
+    is probably our fault and not the website's.
+    """
+    start = time.perf_counter()
+    ssl.create_default_context(cafile=certifi.where())
+    logger.info("Timing our own computer: %d ms", (time.perf_counter() - start) * 1000)
+
+
 def check_all_sites():
-    """Run check_site for every active site. The scheduler will call this."""
+    """Run check_site for every active site. The scheduler calls this."""
+    log_own_speed()
     return [check_site(site) for site in Site.objects.filter(is_active=True)]

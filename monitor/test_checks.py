@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import pytest
@@ -24,7 +25,7 @@ def test_is_up_status(code, expected):
 
 @patch("monitor.checks.requests.get")
 def test_check_site_saves_up_check_for_200(mock_get, site):
-    mock_get.return_value = Mock(status_code=200)
+    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
 
     check = check_site(site)
 
@@ -37,7 +38,7 @@ def test_check_site_saves_up_check_for_200(mock_get, site):
 
 @patch("monitor.checks.requests.get")
 def test_check_site_saves_down_check_for_500(mock_get, site):
-    mock_get.return_value = Mock(status_code=500)
+    mock_get.return_value = Mock(status_code=500, elapsed=timedelta(0))
 
     check = check_site(site)
 
@@ -93,7 +94,7 @@ def test_explain_error(exc, expected):
 
 @patch("monitor.checks.requests.get")
 def test_check_site_uses_a_timeout(mock_get, site):
-    mock_get.return_value = Mock(status_code=200)
+    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
 
     check_site(site)
 
@@ -102,10 +103,21 @@ def test_check_site_uses_a_timeout(mock_get, site):
 
 @patch("monitor.checks.requests.get")
 def test_check_all_sites_skips_inactive_sites(mock_get, site):
-    mock_get.return_value = Mock(status_code=200)
+    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
     Site.objects.create(name="Old", url="https://old.example.com/", is_active=False)
 
     checks = check_all_sites()
 
     assert len(checks) == 1
     assert checks[0].site == site
+
+
+@patch("monitor.checks.requests.get")
+def test_check_all_sites_logs_who_was_slow(mock_get, site, caplog):
+    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
+
+    with caplog.at_level("INFO"):
+        check_all_sites()
+
+    assert "Timing our own computer: " in caplog.text
+    assert "Timing Spotly: " in caplog.text

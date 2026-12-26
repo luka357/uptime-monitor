@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import pytest
@@ -51,7 +52,7 @@ def test_alert_message_for_down_and_up(site):
 @patch("monitor.checks.requests.get")
 def test_check_site_alerts_once_per_change(mock_get, mock_send, site):
     # up, down, down, down, up: should alert twice (DOWN, then UP)
-    mock_get.side_effect = [Mock(status_code=code) for code in (200, 500, 500, 500, 200)]
+    mock_get.side_effect = [Mock(status_code=code, elapsed=timedelta(0)) for code in (200, 500, 500, 500, 200)]
 
     for _ in range(5):
         check_site(site)
@@ -96,7 +97,7 @@ def test_send_returns_false_when_discord_is_unreachable(mock_post, monkeypatch):
 @patch("monitor.checks.requests.get")
 def test_check_is_saved_even_if_discord_fails(mock_get, mock_post, site, monkeypatch):
     monkeypatch.setenv("DISCORD_WEBHOOK_URL", WEBHOOK)
-    mock_get.return_value = Mock(status_code=500)  # down → tries to alert
+    mock_get.return_value = Mock(status_code=500, elapsed=timedelta(0))  # down → tries to alert
     mock_post.side_effect = requests.ConnectionError("no route")
 
     check = check_site(site)
