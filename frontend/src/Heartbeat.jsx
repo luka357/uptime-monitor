@@ -3,19 +3,26 @@ import { formatDate, formatMs, formatTime } from './format.js'
 import { buildPaths, CHART_BOTTOM as BOTTOM, CHART_TOP as TOP, DAY_MS, findGaps, findOutages, placePoints, slowestMs } from './history.js'
 
 // Times for the labels under the chart, in the visitor's own time zone, newest first:
-// 24h -> every 6 hours (00:00, 06:00, ...), 7d -> every midnight, 30d -> every 5th midnight.
-function timeTicks(start, end, days) {
-  const tick = new Date(end)
-  tick.setMinutes(0, 0, 0)
-  tick.setHours(days === 1 ? Math.floor(tick.getHours() / 6) * 6 : 0)
+// up to about a day -> round times (24 hours: 00:00, 06:00, ...; one hour: every 15 minutes),
+// a week -> every midnight, a month -> every 5th midnight.
+function timeTicks(start, end) {
+  const midnight = new Date(end).setHours(0, 0, 0, 0)
   const ticks = []
+  if (showsTimes(start, end)) {
+    const MINUTE = 60 * 1000
+    const step = ([15, 30, 60, 120, 180].find((m) => (end - start) / (m * MINUTE) <= 4.5) ?? 360) * MINUTE
+    for (let t = midnight + Math.floor((end - midnight) / step) * step; t > start; t -= step) ticks.push(t)
+    return ticks
+  }
+  const tick = new Date(midnight)
   while (tick.getTime() > start) {
     ticks.push(tick.getTime())
-    if (days === 1) tick.setHours(tick.getHours() - 6)
-    else tick.setDate(tick.getDate() - (days === 7 ? 1 : 5))
+    tick.setDate(tick.getDate() - (end - start > 10 * DAY_MS ? 5 : 1))
   }
   return ticks
 }
+// Labels are times for short ranges and dates for long ones.
+const showsTimes = (start, end) => end - start < 1.5 * DAY_MS
 
 // Round numbers for the horizontal lines, at most 3 of them: 500, 1000, 1500.
 function speedTicks(slowest) {
@@ -26,7 +33,8 @@ function speedTicks(slowest) {
 // The heartbeat: response time over time, across the whole screen. The left edge is the start of
 // the range and runs off the screen; "now" lines up with the right edge of the page's content.
 // history: the answer of /api/sites/<id>/history/. end: the time (ms) the data was loaded.
-function Heartbeat({ history, end }) {
+// start: the time at the left edge.
+function Heartbeat({ history, start, end }) {
   const { points, bucket, days } = history
   const boxRef = useRef(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -44,7 +52,6 @@ function Heartbeat({ history, end }) {
   const { width, height } = size
   const gutter = Math.max(16, width * 0.05) // same as --gutter in index.css
   const nowX = width - gutter
-  const start = end - days * DAY_MS
   const baseline = height - BOTTOM // the y of "0 ms" and of outages
   const slowest = slowestMs(points)
 
@@ -126,16 +133,16 @@ function Heartbeat({ history, end }) {
           {speedTicks(slowest).map((ms) => (
             <text key={ms} className="hb-label" x={gutter} y={toY(ms) - 6}>{ms} ms</text>
           ))}
-          {timeTicks(start, end, days)
+          {timeTicks(start, end)
             // Skip labels too close to the edges, where they'd be cut off.
             .filter((t) => toX(t) > gutter + 16 && toX(t) < nowX - 48)
             // On a phone, 7 dates don't fit next to each other: show every second one.
-            .filter((t, i) => width > 500 || days === 1 || i % 2 === 0)
+            .filter((t, i) => width > 500 || showsTimes(start, end) || i % 2 === 0)
             .map((t) => (
               <g key={t}>
                 <line className="hb-baseline" x1={toX(t)} x2={toX(t)} y1={baseline} y2={baseline + 6} />
                 <text className="hb-label" x={toX(t)} y={baseline + 22} textAnchor="middle">
-                  {days === 1 ? formatTime(t) : formatDate(t)}
+                  {showsTimes(start, end) ? formatTime(t) : formatDate(t)}
                 </text>
               </g>
             ))}

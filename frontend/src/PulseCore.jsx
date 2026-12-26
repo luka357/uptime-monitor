@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { BAR_COUNT, createCoreScene, LINE_SAMPLES } from './coreScene.js'
-import { DAY_MS, intoSlots, newestSlot, sampleLine, slowestMs } from './history.js'
+import { DAY_MS, historyStart, intoSlots, newestSlot, sampleLine, slowestMs } from './history.js'
 
 // The bridge between React and the 3D scene. React decides WHAT to show (site, state, checks);
 // coreScene.js decides HOW it looks and moves, 60 times per second, without re-rendering React.
@@ -11,6 +11,8 @@ export default function PulseCore({ site, state, loadedAt }) {
   const sceneRef = useRef(null)
   const latestRef = useRef(null) // what to show, for when the scene is ready later than the data
   const { id, history, status } = site
+  const start = historyStart(site, loadedAt)
+  const isNew = start > loadedAt - history.days * DAY_MS // added not long ago: it begins at its first check
 
   // Build the scene once, and clean it up when the component goes away.
   useEffect(() => {
@@ -34,23 +36,22 @@ export default function PulseCore({ site, state, loadedAt }) {
 
   // Tell the scene when the data or the state changes.
   useEffect(() => {
-    const start = loadedAt - history.days * DAY_MS
     latestRef.current = {
       key: `${id}-${history.days}`,
       state,
       checkId: status.latest?.id ?? null, // a new number = a new check has arrived
       newest: newestSlot(history.points, start, loadedAt, BAR_COUNT),
-      slots: intoSlots(history.points, start, loadedAt, BAR_COUNT),
+      slots: intoSlots(history.points, history.bucket, start, loadedAt, BAR_COUNT),
       lineMs: sampleLine(history.points, history.bucket, start, loadedAt, LINE_SAMPLES),
       slowest: slowestMs(history.points),
       responseMs: status.latest?.response_time_ms,
     }
     sceneRef.current?.show(latestRef.current)
-  }, [id, state, history, status, loadedAt])
+  }, [id, state, history, status, start, loadedAt])
 
   return (
     <div className="core" ref={boxRef} aria-hidden="true">
-      <span className="core-label" ref={oldestRef}>{history.days === 1 ? '24 h ago' : `${history.days} days ago`}</span>
+      <span className="core-label" ref={oldestRef}>{isNew ? 'first check' : history.days === 1 ? '24 h ago' : `${history.days} days ago`}</span>
       <span className="core-label" ref={nowRef}>now</span>
     </div>
   )
