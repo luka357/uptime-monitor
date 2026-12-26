@@ -1,6 +1,16 @@
 // Plain functions that turn the API's history points into what the page draws. No React here.
 
-export const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+export const DAY_MS = 24 * HOUR_MS
+
+// Where the pictures of a site begin. Usually 24 hours, 7 or 30 days ago. A site that was added later
+// begins at its first check, so it doesn't start with a long empty space. At least one hour is shown.
+export function historyStart(site, end) {
+  const { points, days } = site.history
+  const start = end - days * DAY_MS
+  if (points.length === 0 || new Date(site.created_at).getTime() <= start) return start
+  return Math.min(end - HOUR_MS, Math.max(start, new Date(points[0].time).getTime()))
+}
 
 // Space in pixels above the highest point of the big chart, and below its line for the time labels.
 // The 3D scene uses them too, to put its bars exactly behind the chart.
@@ -104,7 +114,8 @@ export const newestSlot = (points, start, end, count) => (points.length ? sliceO
 
 // Cut the time from start to end into `count` equal slices, for the bars of the 3D ring.
 // Each slice: { ms: average response or null, isDown: true if any check in it failed }
-export function intoSlots(points, start, end, count) {
+// A check counts until the next one, so the slices between two checks are filled too.
+export function intoSlots(points, bucket, start, end, count) {
   const slots = Array.from({ length: count }, () => ({ total: 0, answered: 0, isDown: false }))
   for (const p of points) {
     const slot = slots[sliceOf(p, start, end, count)]
@@ -114,7 +125,20 @@ export function intoSlots(points, start, end, count) {
       slot.answered += 1
     }
   }
-  return slots.map((s) => ({ ms: s.answered ? s.total / s.answered : null, isDown: s.isDown }))
+  const result = slots.map((s) => ({ ms: s.answered ? s.total / s.answered : null, isDown: s.isDown }))
+
+  points.forEach((p, i) => {
+    const next = points[i + 1] ?? { ...p, time: end } // after the newest check: the same until now
+    if (new Date(next.time).getTime() - new Date(p.time).getTime() > GAP_MS[bucket]) return
+    const from = sliceOf(p, start, end, count)
+    const to = points[i + 1] ? sliceOf(next, start, end, count) : count
+    const a = p.avg_response_ms ?? next.avg_response_ms
+    const b = next.avg_response_ms ?? a
+    for (let n = from + 1; n < to; n++) {
+      result[n] = { ms: a === null ? null : a + ((b - a) * (n - from)) / (to - from), isDown: p.down > 0 }
+    }
+  })
+  return result
 }
 
 // The height (in ms) of the chart's line at `count` evenly spaced moments from start to end.

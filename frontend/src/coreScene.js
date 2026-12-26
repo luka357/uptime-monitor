@@ -1,18 +1,18 @@
 // The 3D scene behind the page, in plain Three.js. No React here: PulseCore.jsx creates it and
 // tells it which site to show. Everything that moves is driven by the real checks.
 import {
-  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FloatType, Group, IcosahedronGeometry,
-  InstancedBufferAttribute, InstancedBufferGeometry, LinearSRGBColorSpace, MathUtils, Mesh,
+  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, CustomBlending, DataTexture, DoubleSide, FloatType, Group, IcosahedronGeometry,
+  InstancedBufferAttribute, InstancedBufferGeometry, LinearSRGBColorSpace, MathUtils, Mesh, OneFactor, OneMinusSrcAlphaFactor,
   PerspectiveCamera, PlaneGeometry, Raycaster, RedFormat, Scene, ShaderMaterial, Sphere, Vector2, Vector3, WebGLRenderer,
 } from 'three'
-import { barFragment, barVertex, coreFragment, coreVertex, glowFragment, glowVertex } from './coreShaders.js'
+import { barFragment, barVertex, coreFragment, coreShade, coreVertex, glowFragment, glowVertex } from './coreShaders.js'
 import { CHART_BOTTOM, CHART_TOP } from './history.js'
 
 const { clamp, damp, lerp, smoothstep } = MathUtils
 
 const CAMERA_DISTANCE = 12
 const CAMERA_ANGLE = 35 // degrees the camera sees from bottom to top
-const CORE_RADIUS = 1.3
+const CORE_RADIUS = 1.1 // clearly smaller than the ring, so there is space between them
 const RING_RADIUS = 2.35
 const RING_SWEEP = Math.PI * 2 * 0.9 // not a full circle: the opening is between "now" and the oldest check
 const RING_HEIGHT = 0.95
@@ -168,27 +168,43 @@ export function createCoreScene(container, labels, still) {
     ...glowing, vertexShader: glowVertex, fragmentShader: glowFragment, uniforms: shared,
   })
   const line = listTexture(LINE_SAMPLES)
-  const barMaterial = new ShaderMaterial({
-    ...glowing, vertexShader: barVertex, fragmentShader: barFragment,
-    uniforms: {
-      ...shared,
-      uUp: { value: colors.up }, uDown: { value: colors.down }, uNone: { value: colors.unknown },
-      uBirth: { value: 1 }, // the newest check's bar: 0 = not there yet, 1 = an ordinary bar
-      uNewest: { value: -1 }, // where that bar is: 0 = oldest, 1 = now
-      uMorph: { value: 1 }, uGrow: { value: still ? 1 : 0 },
-      uRadius: { value: RING_RADIUS }, uSweep: { value: RING_SWEEP }, uRingHeight: { value: RING_HEIGHT },
-      uFlatLength: { value: 10 }, uFlatHeight: { value: 2 }, uBars: { value: BAR_COUNT },
-      uLine: { value: line }, uSamples: { value: LINE_SAMPLES },
-    },
+  // Hides a part of what is behind the core, so you see that it sits inside the ring.
+  const shadeMaterial = new ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, side: DoubleSide,
+    vertexShader: coreVertex, fragmentShader: coreShade,
+    uniforms: { ...shared, uLift: { value: lift }, uBackground: { value: cssColor('--bg') } },
+  })
+  const barUniforms = {
+    ...shared,
+    uUp: { value: colors.up }, uDown: { value: colors.down }, uNone: { value: colors.unknown },
+    uBirth: { value: 1 }, // the newest check's bar: 0 = not there yet, 1 = an ordinary bar
+    uNewest: { value: -1 }, // where that bar is: 0 = oldest, 1 = now
+    uMorph: { value: 1 }, uGrow: { value: still ? 1 : 0 },
+    uRadius: { value: RING_RADIUS }, uSweep: { value: RING_SWEEP }, uRingHeight: { value: RING_HEIGHT },
+    uFlatLength: { value: 10 }, uFlatHeight: { value: 2 }, uBars: { value: BAR_COUNT },
+    uLine: { value: line }, uSamples: { value: LINE_SAMPLES },
+  }
+  // The ring is drawn in two halves: the back one before the core and the front one after it.
+  // The front bars are solid. Their colour is added, and their alpha says how much they hide.
+  const makeBarMaterial = (isFront) => new ShaderMaterial({
+    transparent: true, depthTest: isFront, depthWrite: isFront,
+    blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    vertexShader: barVertex, fragmentShader: barFragment,
+    uniforms: { ...barUniforms, uFront: { value: Number(isFront) } },
   })
 
   const core = new Mesh(plateGeometry, coreMaterial)
   core.scale.setScalar(CORE_RADIUS)
   const glow = new Mesh(new PlaneGeometry(11, 11), glowMaterial)
-  const bars = new Mesh(makeBars(), barMaterial)
-  bars.frustumCulled = false // the shader moves the bars, so Three.js can't know where they are
-  const heart = new Group().add(glow, core)
-  const ring = new Group().add(bars)
+  const shade = new Mesh(plateGeometry, shadeMaterial)
+  shade.scale.copy(core.scale)
+  const bars = new Mesh(makeBars(), makeBarMaterial(false))
+  const frontBars = new Mesh(bars.geometry, makeBarMaterial(true))
+  bars.frustumCulled = frontBars.frustumCulled = false // the shader moves the bars, so Three.js can't know where they are
+  // Nothing here sorts itself by distance, so this is the order: from the back to the front.
+  ;[bars, shade, glow, core, frontBars].forEach((mesh, i) => { mesh.renderOrder = i })
+  const heart = new Group().add(shade, glow, core)
+  const ring = new Group().add(bars, frontBars)
   scene.add(heart, ring)
 
   let isReady = false // true when the graphics card has prepared the shaders
@@ -230,7 +246,7 @@ export function createCoreScene(container, labels, still) {
       // Another site or time range: grow or shrink every bar from its old height to the new one.
       from.array.set(to.array)
       from.needsUpdate = true
-      barMaterial.uniforms.uMorph.value = still || shownKey === null ? 1 : 0
+      barUniforms.uMorph.value = still || shownKey === null ? 1 : 0
     }
     if (kind !== null && key !== shownKey && !still) shared.uBreak.value = Math.max(shared.uBreak.value, 0.55)
     slots.forEach((slot, i) => {
@@ -261,7 +277,7 @@ export function createCoreScene(container, labels, still) {
     if (key === shownKey && checkId !== shownCheck && newest >= 0 && !still) {
       const wait = state === 'up' ? Math.max(0, FIRST_BEAT - change) * CHANGES.up.seconds : 0
       birth = -wait / BIRTH_SECONDS
-      barMaterial.uniforms.uNewest.value = (newest + 0.5) / BAR_COUNT
+      barUniforms.uNewest.value = (newest + 0.5) / BAR_COUNT
     }
     kind = state
     period = beatSeconds(responseMs)
@@ -292,7 +308,7 @@ export function createCoreScene(container, labels, still) {
     const x = ((labelPoint.x + 1) / 2) * view.width
     const y = ((1 - labelPoint.y) / 2) * view.height
     element.style.transform = `translate(${x}px, ${y}px) translateX(-50%)`
-    element.style.opacity = clamp(1 - unroll * 4, 0, 1) * smoothstep(barMaterial.uniforms.uGrow.value, 0.8, 1)
+    element.style.opacity = clamp(1 - unroll * 4, 0, 1) * smoothstep(barUniforms.uGrow.value, 0.8, 1)
   }
 
   // "No signal": a strong glitch when the connection breaks. After that the core keeps calling:
@@ -317,7 +333,7 @@ export function createCoreScene(container, labels, still) {
   // Move everything a little (dt = seconds since the last frame) and draw one picture.
   function draw(dt) {
     const world = view.worldPerPixel
-    const bar = barMaterial.uniforms
+    const bar = barUniforms
     const chartBox = still ? null : document.querySelector('.heartbeat')
     const chart = chartBox?.getBoundingClientRect()
 
@@ -379,14 +395,25 @@ export function createCoreScene(container, labels, still) {
 
     // Wide screens: the core sits to the right of the title. Narrow screens: above it.
     const narrow = view.width < 820
-    const size = narrow ? Math.min(0.78, (view.width * world) / 5.6) : Math.min(1.12, (view.width * world) / 10.5)
+    let size = Math.min(1.12, (view.width * world) / 10.5)
+    let homeY = view.height * world * 0.07
+    if (narrow) {
+      // Between the header and the title, as big as fits. Seen from its middle, the core with its ring
+      // reaches 1.35 up and 1.6 down (times size), and below that there are the labels.
+      const title = document.querySelector('.hero-title')
+      const top = 56
+      const bottom = (title ? title.getBoundingClientRect().top + window.scrollY : view.height * 0.55) - 20
+      const space = Math.max(120, bottom - top) * world
+      size = Math.min(0.78, (view.width * world) / 5.6, space / 2.95)
+      homeY = (view.height / 2 - top) * world - 1.35 * size - (space - 2.95 * size) / 2
+    }
     const homeX = narrow ? 0 : view.width * world * 0.21
-    const homeY = narrow ? view.height * world * 0.2 : view.height * world * 0.07
     const scrolled = still ? 0 : window.scrollY * world
 
     heart.position.set(homeX, homeY + scrolled * 0.55, -7 * unroll)
     heart.scale.setScalar(size)
     core.rotation.set(0.35 - tilt.y * 0.35, shared.uTime.value * 0.12 + tilt.x * 0.6, -0.3)
+    shade.rotation.copy(core.rotation)
     core.updateWorldMatrix(true, false)
 
     // The ring: from its place around the core to exactly behind the chart (measured in pixels above).
@@ -466,7 +493,7 @@ export function createCoreScene(container, labels, still) {
       document.querySelector('.heartbeat svg')?.style.removeProperty('opacity') // no scene: the chart must be visible
       window.removeEventListener('pointermove', onPointerMove)
       document.documentElement.removeEventListener('pointerleave', onPointerLeave)
-      for (const mesh of [core, glow, bars]) {
+      for (const mesh of [core, shade, glow, bars, frontBars]) {
         mesh.geometry.dispose()
         mesh.material.dispose()
       }

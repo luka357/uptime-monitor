@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import './App.css'
 import { formatAgo, formatDate, formatTime, formatUrl } from './format.js'
 import Heartbeat from './Heartbeat.jsx'
-import { findOutages } from './history.js'
+import { DAY_MS, findOutages, historyStart } from './history.js'
 import { useDashboard, useNow, useRefresh } from './hooks.js'
 import Numbers from './Numbers.jsx'
 import SiteList from './SiteList.jsx'
@@ -178,6 +178,8 @@ export default function App() {
   const getState = (site) => (testStep !== null && site.id === selected.id ? TEST_STATES[testStep] : getRealState(site))
   const pageState = selected && getState(selected).kind // colours selected text on the whole page
   const coreSite = testChecks ? withTestCheck(selected, testChecks, pageState === 'down', data.loadedAt) : selected
+  const start = selected && historyStart(selected, data.loadedAt)
+  const isNewSite = selected && start > data.loadedAt - data.days * DAY_MS // added after the range began
   // The range of the data on screen, which can be one click behind the buttons while loading.
   const range = RANGES.find((r) => r.days === data?.days)
 
@@ -215,10 +217,10 @@ export default function App() {
             <Hero sites={sites} site={selected} getState={getState} onSelect={setSelectedId} now={now} />
             <section className="timeline">
               <div className="section-head">
-                <h3>Response time, {range.text}</h3>
+                <h3>Response time {isNewSite ? 'so far' : `in the ${range.text}`}</h3>
                 <RangeToggle value={days} onChange={setDays} />
               </div>
-              <Heartbeat history={selected.history} end={data.loadedAt} />
+              <Heartbeat history={selected.history} start={start} end={data.loadedAt} />
             </section>
             <Numbers site={selected} rangeText={range.text} loadedAt={data.loadedAt} />
             <div className="below">

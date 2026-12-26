@@ -144,3 +144,5 @@
 - Ask again: how does the page know that a check is new? (its `id` is different from the last one)
 - Who is slow, Spotly or us? Spotly's page comes in two parts: 8 KB ready-made from Frankfurt, then 39 KB made fresh, probably by a server in the USA. After a quiet time that second part seems to need about a second (cold start; not proven yet). A weak processor like Render's added only 100-150 ms in a test. My first guess, our own computer, was probably wrong.
 - Branch `check-timing`: every run logs our own speed, and for each site when the answer began and when it was complete. Read a few runs in Render's Logs (search "Timing"), then decide.
+- Proven with the timing log on Render (10:12 UTC run): our own computer 15 ms; Spotly's answer began after 246 ms but was complete only after 1336 ms. Its second part has a cold start. Fix it in Spotly later (cache that part).
+- Design fixes from Luka's phone photos (branch `phone-design`): the ball really sits inside the ring (back bars behind it, front bars before it), the ring no longer touches the title on phones, and a new site's chart begins at its first check instead of a long empty space.

@@ -8,6 +8,8 @@ Developers who build websites often. They should see the site's state in one sec
 ## The idea: a pulse core made of real checks
 - A 3D sphere of glowing contour lines that beats like a heart.
 - A ring of bars around it: the checks of the chosen time range. Bar height = response time, red = failed, a small tick = no checks.
+- The core sits inside the ring: the back bars go behind it, the front bars pass in front.
+- A check counts until the next one, so bars between two checks are filled. A site added recently begins at its first check.
 - Scrolling unrolls the ring into the flat timeline, and the bars land exactly behind the heartbeat chart.
 
 ## Motion must be true

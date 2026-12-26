@@ -121,6 +121,15 @@ export const coreFragment = /* glsl */ `
   }
 `
 
+// The same shape as the core in the colour of the page: it covers the back half of the ring.
+export const coreShade = /* glsl */ `
+  uniform vec3 uBackground;
+  uniform float uOpacity;
+  void main() {
+    gl_FragColor = vec4(uBackground, 0.8 * uOpacity);
+  }
+`
+
 /* --- The soft light behind and inside the core --- */
 
 export const glowVertex = /* glsl */ `
@@ -167,7 +176,7 @@ export const barVertex = /* glsl */ `
   attribute vec2 aFrom, aTo; // x = height 0..1, y = kind (0 no checks, 1 up, 2 down)
   uniform float uMorph, uGrow, uUnroll, uRadius, uSweep;
   uniform float uFlatLength, uFlatHeight, uRingHeight, uBars;
-  uniform float uBirth, uNewest;
+  uniform float uBirth, uNewest, uFront;
   varying float vKind, vUp, vTime, vSpace, vHeight, vBeam, vWave;
 
   void main() {
@@ -215,12 +224,14 @@ export const barVertex = /* glsl */ `
     vHeight = position.y * share * grown;
     vSpace = mix(0.35 + 0.65 * abs(cos(angle)), 1.0, uUnroll); // at the sides of the ring bars overlap: dim them
     gl_Position = projectionMatrix * modelViewMatrix * vec4(moved, 1.0);
+    // Each half of the ring is drawn on its own: skip the bars of the other one. Flat bars are all in front.
+    if (step(-0.0001, base.z) != uFront) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }
 `
 
 export const barFragment = /* glsl */ `
   uniform vec3 uUp, uDown, uNone;
-  uniform float uPhase, uUnroll, uAlive, uSamples, uShock, uLost;
+  uniform float uPhase, uUnroll, uAlive, uSamples, uShock, uLost, uFront;
   uniform sampler2D uLine; // the height of the chart's line over time, one pixel per moment
   varying float vKind, vUp, vTime, vSpace, vHeight, vBeam, vWave;
   void main() {
@@ -248,6 +259,7 @@ export const barFragment = /* glsl */ `
     light = mix(light, 1.5 * (1.0 - vUp) + 0.15, min(1.0, vBeam * 1.5)); // the beam fades towards its top
     light += vWave * 0.55;
     light *= vSpace * mix(1.0, 0.42, uUnroll); // behind the chart's line they step back
-    gl_FragColor = vec4(color * light, 1.0);
+    float solid = uFront * (1.0 - smoothstep(0.0, 0.5, uUnroll));
+    gl_FragColor = vec4(color * light * mix(1.0, 1.5, solid), 0.92 * solid);
   }
 `

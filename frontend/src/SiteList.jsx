@@ -1,10 +1,9 @@
 import { memo } from 'react'
 import { formatMs, formatPercent, formatUrl } from './format.js'
-import { buildPaths, DAY_MS, placePoints, slowestMs } from './history.js'
+import { buildPaths, historyStart, placePoints, slowestMs } from './history.js'
 
 // A tiny heartbeat for one row. It's drawn in a 200 x 32 box that stretches to the space it gets.
-const MiniHeartbeat = memo(function MiniHeartbeat({ history, end }) {
-  const start = end - history.days * DAY_MS
+const MiniHeartbeat = memo(function MiniHeartbeat({ history, start, end }) {
   const slowest = slowestMs(history.points)
   const placed = placePoints(
     history.points,
@@ -35,7 +34,7 @@ export default function SiteList({ sites, loadedAt, selectedId, onSelect, getSta
                 <b>{site.name}</b>
                 <span className="muted">{formatUrl(site.url)}</span>
               </span>
-              <MiniHeartbeat history={site.history} end={loadedAt} />
+              <MiniHeartbeat history={site.history} start={historyStart(site, loadedAt)} end={loadedAt} />
               <span className="site-now">{state.kind === 'up' ? formatMs(site.status.latest.response_time_ms) : state.short}</span>
               <span className="site-uptime">{formatPercent(site.status.uptime_percent)}</span>
             </button>
