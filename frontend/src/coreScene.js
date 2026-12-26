@@ -32,6 +32,7 @@ const FIRST_BEAT = 0.8 // the heart starts when a change to "up" is this far (0.
 const REPAIR_SECONDS = 0.9 // from down to up: the plates come home first, then the core lights up
 const CALL_SECONDS = 4.5 // without a signal the core calls for an answer this often
 const SHOCK_SECONDS = 1.5 // how long the ring of light travels
+const BIRTH_SECONDS = 2.8 // a new check: a beam of light that settles into its bar
 
 const MAX_PIXELS = 6_000_000 // per picture; more gets slow on ordinary graphics cards
 
@@ -172,6 +173,8 @@ export function createCoreScene(container, labels, still) {
     uniforms: {
       ...shared,
       uUp: { value: colors.up }, uDown: { value: colors.down }, uNone: { value: colors.unknown },
+      uBirth: { value: 1 }, // the newest check's bar: 0 = not there yet, 1 = an ordinary bar
+      uNewest: { value: -1 }, // where that bar is: 0 = oldest, 1 = now
       uMorph: { value: 1 }, uGrow: { value: still ? 1 : 0 },
       uRadius: { value: RING_RADIUS }, uSweep: { value: RING_SWEEP }, uRingHeight: { value: RING_HEIGHT },
       uFlatLength: { value: 10 }, uFlatHeight: { value: 2 }, uBars: { value: BAR_COUNT },
@@ -194,7 +197,9 @@ export function createCoreScene(container, labels, still) {
   let phase = 0
   let waited = 0 // seconds since the signal was lost
   let change = 1 // like uChange, but below 0 it is still waiting to start
+  let birth = 1 // like uBirth, but below 0 it is still waiting to start
   let shownKey = null
+  let shownCheck = null
   const view = { width: 1, height: 1, worldPerPixel: 1 }
   const mouse = new Vector2(0, 0) // -1..1 from the middle of the screen
   const tilt = new Vector2(0, 0) // follows the mouse with a delay
@@ -218,7 +223,7 @@ export function createCoreScene(container, labels, still) {
 
   // Tell the scene what to show. slots: the BAR_COUNT slices from history.js intoSlots().
   // lineMs: the LINE_SAMPLES heights from sampleLine().
-  function show({ key, state, slots, lineMs, slowest, responseMs }) {
+  function show({ key, state, checkId, newest, slots, lineMs, slowest, responseMs }) {
     const from = bars.geometry.attributes.aFrom
     const to = bars.geometry.attributes.aTo
     if (key !== shownKey) {
@@ -251,9 +256,17 @@ export function createCoreScene(container, labels, still) {
       shared.uColor.value.copy(colors[state])
       waited = CHANGES.unknown.seconds
     } else if (state !== kind && !still) startChange(state)
+    // The same site and range, but another newest check: it has just arrived. Opening the page or
+    // choosing another site is not news. When the core turns green too, the bar waits for the first beat.
+    if (key === shownKey && checkId !== shownCheck && newest >= 0 && !still) {
+      const wait = state === 'up' ? Math.max(0, FIRST_BEAT - change) * CHANGES.up.seconds : 0
+      birth = -wait / BIRTH_SECONDS
+      barMaterial.uniforms.uNewest.value = (newest + 0.5) / BAR_COUNT
+    }
     kind = state
     period = beatSeconds(responseMs)
     shownKey = key
+    shownCheck = checkId
     if (still && isReady) draw(0)
   }
 
@@ -340,6 +353,8 @@ export function createCoreScene(container, labels, still) {
         shared.uAlive.value = 1
         shared.uShock.value = 0
       }
+      birth = Math.min(1, birth + dt / BIRTH_SECONDS)
+      bar.uBirth.value = Math.max(0, birth)
       bar.uMorph.value = damp(bar.uMorph.value, 1, 5, dt)
       bar.uGrow.value = Math.min(1, bar.uGrow.value + dt / 2.2)
     }

@@ -138,3 +138,7 @@
 - First automatic check arrived at 09:00 UTC: Spotly up, 1382 ms.
 - Learned: a wrong token is refused by Django (401), not by Cloudflare, and the page would show "no signal" after 30 minutes.
 - Next step: test a real Discord alert with a site that does not exist, then the README (demo GIF, diagram).
+- Real Discord alert tested: "Test site is DOWN" arrived at the 09:12 UTC run. The text was too long and technical, so branch `clear-alerts` makes it short and sends the details to the log.
+- Speed: Spotly's first check took 1382 ms, the second 219 ms. Probably a cold start. Look again when there are about 120 checks.
+- New-check animation (branch `new-check-animation`): a beam of light at "now" that settles into its bar. Luka saw some problems with it; ask which ones.
+- Ask again: how does the page know that a check is new? (its `id` is different from the last one)

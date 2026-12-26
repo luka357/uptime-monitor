@@ -27,6 +27,8 @@ Every change of state plays its own short story (`CHANGES` in `coreScene.js`):
 
 The words change at once: nobody waits for an animation to read the status.
 
+When a new check arrives, a beam of light shoots up at "now" and settles into its bar, and a small wave runs through the older bars. Red if the check failed. It never plays for old checks (opening the page, choosing another site).
+
 Other motion: the pieces come together when the page opens, the title's letters rise in, the core follows the mouse.
 Visitors who turned motion off (`prefers-reduced-motion`) get one still picture.
 

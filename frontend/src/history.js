@@ -92,14 +92,22 @@ export function summarize(points) {
 // The slowest response, used as the top of the scale. At least 100 ms, so a very fast site isn't all spikes.
 export const slowestMs = (points) => Math.max(100, ...points.map((p) => p.avg_response_ms ?? 0))
 
+// In which of the `count` equal slices of time a point falls: 0 = oldest.
+// The oldest bucket can start just before `start`: it belongs to the first slice.
+function sliceOf(point, start, end, count) {
+  const position = (new Date(point.time).getTime() - start) / (end - start)
+  return Math.min(count - 1, Math.max(0, Math.floor(position * count)))
+}
+
+// The slice with the newest check, or -1 when there are no checks.
+export const newestSlot = (points, start, end, count) => (points.length ? sliceOf(points.at(-1), start, end, count) : -1)
+
 // Cut the time from start to end into `count` equal slices, for the bars of the 3D ring.
 // Each slice: { ms: average response or null, isDown: true if any check in it failed }
 export function intoSlots(points, start, end, count) {
   const slots = Array.from({ length: count }, () => ({ total: 0, answered: 0, isDown: false }))
   for (const p of points) {
-    const position = (new Date(p.time).getTime() - start) / (end - start)
-    // The oldest bucket can start just before `start`: keep it in the first slice.
-    const slot = slots[Math.min(count - 1, Math.max(0, Math.floor(position * count)))]
+    const slot = slots[sliceOf(p, start, end, count)]
     if (p.down > 0) slot.isDown = true
     if (p.avg_response_ms !== null) {
       slot.total += p.avg_response_ms

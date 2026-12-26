@@ -167,7 +167,8 @@ export const barVertex = /* glsl */ `
   attribute vec2 aFrom, aTo; // x = height 0..1, y = kind (0 no checks, 1 up, 2 down)
   uniform float uMorph, uGrow, uUnroll, uRadius, uSweep;
   uniform float uFlatLength, uFlatHeight, uRingHeight, uBars;
-  varying float vKind, vUp, vTime, vSpace, vHeight;
+  uniform float uBirth, uNewest;
+  varying float vKind, vUp, vTime, vSpace, vHeight, vBeam, vWave;
 
   void main() {
     // Bending: a strip of length "len" with some curvature. Full curvature = ring, 0 = straight.
@@ -189,6 +190,20 @@ export const barVertex = /* glsl */ `
     float height = share * mix(uRingHeight, uFlatHeight, uUnroll) * grown;
     float width = len / uBars * mix(0.42, 0.5, uUnroll);
 
+    // A new check: a beam shoots up, then sinks and bounces into the height of its bar.
+    float isNewest = 1.0 - step(0.5 / uBars, abs(aTime - uNewest));
+    float inRing = 1.0 - smoothstep(0.0, 0.4, uUnroll); // behind the flat chart it would be in the way
+    float beam = smoothstep(0.0, 0.08, uBirth) * exp(-max(uBirth - 0.2, 0.0) * 6.5) * (1.0 - uBirth);
+    float settled = 1.0 - exp(-uBirth * 7.0) * cos(uBirth * 22.0);
+    vBeam = isNewest * beam * inRing;
+    height *= mix(1.0, mix(settled, 1.0, step(1.0, uBirth)), isNewest);
+    height += vBeam * uRingHeight * 2.4;
+    width *= 1.0 + vBeam * 1.6;
+    // The older bars make room: a small wave runs away from the new one.
+    float behind = (uNewest - aTime - (uBirth - 0.1) * 0.75) * 26.0;
+    vWave = (1.0 - isNewest) * exp(-behind * behind) * smoothstep(0.1, 0.16, uBirth) * (1.0 - uBirth) * inRing;
+    height += vWave * uRingHeight * 0.4;
+
     vec3 along = vec3(cos(angle), 0.0, sin(angle));
     vec3 inwards = vec3(-sin(angle), 0.0, cos(angle));
     vec3 moved = base + along * position.x * width + inwards * position.z * width * 1.5 * (1.0 - uUnroll);
@@ -207,9 +222,10 @@ export const barFragment = /* glsl */ `
   uniform vec3 uUp, uDown, uNone;
   uniform float uPhase, uUnroll, uAlive, uSamples, uShock, uLost;
   uniform sampler2D uLine; // the height of the chart's line over time, one pixel per moment
-  varying float vKind, vUp, vTime, vSpace, vHeight;
+  varying float vKind, vUp, vTime, vSpace, vHeight, vBeam, vWave;
   void main() {
     vec3 color = vKind > 1.5 ? uDown : (vKind > 0.5 ? uUp : uNone);
+    color = mix(color, vec3(1.0), 0.45 * vBeam * (1.0 - vUp)); // the beam is almost white at its foot
     // As the ring flattens into the chart, cut off everything above the chart's line.
     float at = clamp(vTime * uSamples - 0.5, 0.0, uSamples - 1.0);
     float left = floor(at);
@@ -229,6 +245,8 @@ export const barFragment = /* glsl */ `
     float back = (1.0 - vTime - uShock * 1.2) * 7.0;
     light += exp(-back * back) * 0.9 * (1.0 - uShock) * (1.0 - uUnroll);
     light *= 1.0 - 0.4 * uLost * (1.0 - uUnroll); // old checks step back: they say nothing about now
+    light = mix(light, 1.5 * (1.0 - vUp) + 0.15, min(1.0, vBeam * 1.5)); // the beam fades towards its top
+    light += vWave * 0.55;
     light *= vSpace * mix(1.0, 0.42, uUnroll); // behind the chart's line they step back
     gl_FragColor = vec4(color * light, 1.0);
   }
