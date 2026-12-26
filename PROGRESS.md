@@ -142,3 +142,5 @@
 - Speed: Spotly's first check took 1382 ms, the second 219 ms. Probably a cold start. Look again when there are about 120 checks.
 - New-check animation (branch `new-check-animation`): a beam of light at "now" that settles into its bar. Luka saw some problems with it; ask which ones.
 - Ask again: how does the page know that a check is new? (its `id` is different from the last one)
+- Who is slow, Spotly or us? Spotly's page comes in two parts: 8 KB ready-made from Frankfurt, then 39 KB made fresh, probably by a server in the USA. After a quiet time that second part seems to need about a second (cold start; not proven yet). A weak processor like Render's added only 100-150 ms in a test. My first guess, our own computer, was probably wrong.
+- Branch `check-timing`: every run logs our own speed, and for each site when the answer began and when it was complete. Read a few runs in Render's Logs (search "Timing"), then decide.

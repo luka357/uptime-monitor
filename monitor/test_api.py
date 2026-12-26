@@ -143,7 +143,7 @@ def test_run_checks_rejects_everyone_when_token_not_set(client, site, monkeypatc
 
 @patch("monitor.checks.requests.get")
 def test_run_checks_with_right_token_checks_sites(mock_get, client, site, token):
-    mock_get.return_value = Mock(status_code=200)
+    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
 
     response = client.post("/api/run-checks/", HTTP_AUTHORIZATION=f"Bearer {TOKEN}")
 
