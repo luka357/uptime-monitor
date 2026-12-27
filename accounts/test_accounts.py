@@ -83,6 +83,18 @@ def test_weak_passwords_are_refused(browser, password):
 
     assert response.status_code == 400
     assert "password" in response.json()
+
+
+@pytest.mark.parametrize("password, message", [
+    ("test1", "Too short: use at least 8 characters."),  # also common and like the name
+    ("my-long-name1", "Too similar to your name."),
+    ("12345678", "Add some letters, not only numbers."),  # also common
+    ("password123", "Too easy to guess: many people use this one."),
+])
+def test_weak_password_gets_one_clear_message(browser, password, message):
+    response = post(browser, "signup", username="my-long-name", password=password)
+
+    assert response.json() == {"password": [message]}
     assert not User.objects.exists()
 
 

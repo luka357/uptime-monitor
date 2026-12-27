@@ -178,3 +178,11 @@
 - New order: first show the "Log in" button to everybody (branch `show-login`), because Luka wants to show Guja the page only when users can add their own sites. Then GitHub and Google login, then own alerts.
 - First check with the new fetching code on Render worked (12:24 UTC, both sites up).
 - Learned: hiding a button is not protection. Django makes the account, so the rules must be in Django. Ask Luka again: why could somebody sign up without the button?
+- PR #23 merged and online. Luka made a real account on his phone and added two sites: it works.
+
+## 2026-12-27 — Phone fixes (branch `mobile-fixes`)
+
+- What Luka found on his phone: the title "BACHOSWEB" lost its B to the next line, the header was too full, a tap next to the login window closed it, and a weak password got three messages at once.
+- The title is now measured instead of counting its letters (`useTitleWidth()` in `App.jsx`), because W is much wider than I. Long names break only between words.
+- On phones the header shows only the page name, the user name and "Log out". The dots on the site buttons say the rest.
+- Windows close only with × or Escape. One password message at a time (`PASSWORD_MESSAGES` in `accounts/serializers.py`). 144 tests.

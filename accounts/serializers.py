@@ -7,6 +7,23 @@ from rest_framework import serializers
 
 name_rules = UnicodeUsernameValidator(message="Use only letters, numbers and @ . + - _ (no spaces).")
 
+# One short message per rule, the most important first. The words before the colon are Django's names for the rules.
+PASSWORD_MESSAGES = {
+    "password_too_short": "Too short: use at least 8 characters.",
+    "password_too_similar": "Too similar to your name.",
+    "password_entirely_numeric": "Add some letters, not only numbers.",
+    "password_too_common": "Too easy to guess: many people use this one.",
+}
+
+
+def password_message(error):
+    """The one thing to fix first. A password can break several rules, and Django sends a sentence for each."""
+    broken_rules = {e.code for e in error.error_list}
+    for rule, message in PASSWORD_MESSAGES.items():
+        if rule in broken_rules:
+            return message
+    return error.messages[0]  # a rule we have no words for
+
 
 class SignupSerializer(serializers.Serializer):
     """Checks the name and password of a new user."""
@@ -26,7 +43,7 @@ class SignupSerializer(serializers.Serializer):
         try:
             validate_password(data["password"], user=User(username=data["username"]))
         except ValidationError as error:
-            raise serializers.ValidationError({"password": error.messages})
+            raise serializers.ValidationError({"password": [password_message(error)]})
         return data
 
 
