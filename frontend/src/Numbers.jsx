@@ -54,7 +54,7 @@ export default function Numbers({ site, rangeText, loadedAt }) {
         <p className="big">{formatPercent(uptime)}</p>
         <p className="explain">
           {checks === 0 && `No checks in the ${rangeText}.`}
-          {checks > 0 && failed === 0 && `All ${checks} checks in the ${rangeText} worked.`}
+          {checks > 0 && failed === 0 && (checks === 1 ? `The only check in the ${rangeText} worked.` : `All ${checks} checks in the ${rangeText} worked.`)}
           {failed > 0 && (
             <>
               <b className="down">{failed} of {checks} checks failed</b> in the {rangeText}.

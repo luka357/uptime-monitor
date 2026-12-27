@@ -1,15 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import Dialog, { FieldError } from './Dialog.jsx'
 import { sendJson } from './hooks.js'
 
 const TEXTS = {
   login: { title: 'Log in', button: 'Log in', question: 'No account yet?', other: 'Sign up' },
   signup: { title: 'Make an account', button: 'Sign up', question: 'Already have an account?', other: 'Log in' },
-}
-
-// Django's messages for one field, below that field.
-function FieldError({ id, messages }) {
-  if (!messages) return null
-  return <span id={id} className="field-error">{messages.join(' ')}</span>
 }
 
 // The password field with an eye button that shows or hides what is typed.
@@ -39,15 +34,7 @@ function AccountDialog({ onDone, onClose }) {
   const [mode, setMode] = useState('login')
   const [errors, setErrors] = useState({}) // { username: [...], password: [...], detail: '...' }
   const [isSending, setIsSending] = useState(false)
-  const dialog = useRef(null)
   const texts = TEXTS[mode]
-
-  // showModal() is the browser's own window: it keeps the keyboard inside and closes with Escape.
-  useEffect(() => {
-    const element = dialog.current
-    element.showModal()
-    return () => element.close()
-  }, [])
 
   async function onSubmit(event) {
     event.preventDefault() // don't load a new page
@@ -63,10 +50,8 @@ function AccountDialog({ onDone, onClose }) {
   }
 
   return (
-    <dialog ref={dialog} className="account" aria-labelledby="account-title" onCancel={onClose}
-      onPointerDown={(event) => event.target === dialog.current && onClose()}>
+    <Dialog title={texts.title} onClose={onClose}>
       <form onSubmit={onSubmit}>
-        <h3 id="account-title">{texts.title}</h3>
         <label>
           Name
           <input name="username" autoComplete="username" autoCapitalize="none" spellCheck="false" required
@@ -89,10 +74,8 @@ function AccountDialog({ onDone, onClose }) {
             {texts.other}
           </button>
         </p>
-        {/* Last, so the window opens with the cursor in the name field. CSS puts it in the corner. */}
-        <button type="button" className="close" aria-label="Close" onClick={onClose}>×</button>
       </form>
-    </dialog>
+    </Dialog>
   )
 }
 

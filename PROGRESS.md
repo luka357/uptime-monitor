@@ -162,3 +162,15 @@
 - Next step: every site belongs to a user; add and delete your own, at most 3. Block private addresses (SSRF) before strangers can enter any. Then own Discord webhooks.
 - Eye button in the password field: shows or hides what is typed (`PasswordInput` in `Account.jsx`). Learned: a button in a form sends the form unless it has `type="button"`.
 - Agreed order: My sites, then GitHub and Google login (OAuth, probably `django-allauth`), then own Discord alerts, then show the "Log in" button to everybody.
+- PR #21 merged. Checked online without an account: the login cookie arrives through Render's forwarding, our own form is accepted, a form from another website is refused.
+
+## 2026-12-27 — My sites, step 2 (branch `my-sites`)
+
+- Every site can have an owner. No owner = a public example (Spotly). Users see their own sites and the examples, can add at most 3 and delete them. All users together: 50.
+- `monitor/fetch.py` is the only place that opens addresses. It refuses private IP addresses (SSRF) at every connection, also after redirects, and connects to exactly the IP it checked. 10 seconds for everything, at most 2 MB, only ports 80 and 443.
+- 8 websites are opened at the same time, so a slow one doesn't hold up the others.
+- A new site is opened before it is saved: typing mistakes show at once, and the first check is there immediately.
+- We now say "UptimeMonitor/1.0" when we open a site. Wikipedia refused us without it.
+- Only our own sites send alerts to our Discord. Users get their own alerts in a later step.
+- Bugs the tests found: port 99999 crashed the server, and a site deleted during a run was still counted.
+- Next step: GitHub and Google login.

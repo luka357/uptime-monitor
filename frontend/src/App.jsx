@@ -5,6 +5,7 @@ import { formatAgo, formatDate, formatTime, formatUrl } from './format.js'
 import Heartbeat from './Heartbeat.jsx'
 import { DAY_MS, findOutages, historyStart } from './history.js'
 import { useDashboard, useNow, useRefresh, useUser } from './hooks.js'
+import MySites from './MySites.jsx'
 import Numbers from './Numbers.jsx'
 import SiteList from './SiteList.jsx'
 
@@ -171,11 +172,13 @@ export default function App() {
   const [testStep, setTestStep] = useState(null) // null = show the real state (see TestButton)
   const [testChecks, setTestChecks] = useState(0) // how often "new check" was clicked
   const refresh = useRefresh(REFRESH_MS) // changes every 2 min, which makes useDashboard reload
-  const { data, error } = useDashboard(days, refresh)
+  const [changes, setChanges] = useState(0) // goes up after log in, log out, add and delete: load again
+  const { data, error } = useDashboard(days, `${refresh} ${changes}`)
   const [user, setUser] = useUser(HAS_ACCOUNTS)
   const now = useNow(1000) // re-render every second so "checked X ago" counts up
 
   const sites = data?.sites ?? []
+  const reload = () => setChanges((n) => n + 1)
   const selected = sites.find((s) => s.id === selectedId) ?? sites[0]
   // Judge a check by its age when we loaded it. Otherwise, after a long time in a hidden tab, the old
   // data would flash "no signal" until the new data arrives. If loading fails, its real age counts.
@@ -194,6 +197,10 @@ export default function App() {
     window.scrollTo({ top: 0 }) // smooth or instant is decided in App.css
   }
 
+  const mySites = user?.username && (
+    <MySites sites={sites} onDeleted={reload} onAdded={(site) => { reload(); selectAndShow(site.id) }} />
+  )
+
   return (
     <>
       {selected && (
@@ -206,7 +213,7 @@ export default function App() {
         <h1>Uptime Monitor</h1>
         {sites.length > 0 && <p className="mono">{summaryText(sites.map((s) => getState(s).kind))}</p>}
         <p className="mono clock">{new Date(now).toISOString().slice(11, 19)} UTC</p>
-        <Account user={user} onChange={setUser} />
+        <Account user={user} onChange={(newUser) => { setUser(newUser); setSelectedId(null); reload() }} />
       </header>
 
       <main data-state={pageState} aria-busy={data !== null && data.days !== days && !error}>
@@ -216,7 +223,7 @@ export default function App() {
           </p>
         )}
         {!data && !error && <p className="notice muted">Loading…</p>}
-        {data && !selected && <p className="notice muted">No sites yet. Add one in the Django admin.</p>}
+        {data && !selected && <div className="notice muted">No sites yet.{mySites}</div>}
 
         {selected && (
           <>
@@ -230,10 +237,11 @@ export default function App() {
             </section>
             <Numbers site={selected} rangeText={range.text} loadedAt={data.loadedAt} />
             <div className="below">
-              {sites.length > 1 && (
+              {(sites.length > 1 || mySites) && (
                 <section className="reveal">
                   <h3>All sites</h3>
                   <SiteList sites={sites} loadedAt={data.loadedAt} selectedId={selected.id} onSelect={selectAndShow} getState={getState} />
+                  {mySites}
                 </section>
               )}
               <section className="reveal">

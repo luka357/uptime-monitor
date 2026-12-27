@@ -49,5 +49,7 @@ def send_discord_message(text):
 
 def notify_if_status_changed(site, previous, check):
     """Send an alert only when the site's state changed since the previous check."""
+    if site.owner_id is not None:
+        return  # our Discord channel is only for our own sites; users get their own alerts later
     if status_changed(previous, check):
         send_discord_message(alert_message(site, check))

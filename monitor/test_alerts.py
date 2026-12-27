@@ -1,4 +1,3 @@
-from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import pytest
@@ -6,6 +5,7 @@ import requests
 
 from monitor.alerts import alert_message, send_discord_message, status_changed
 from monitor.checks import check_site
+from monitor.fetch import Answer
 from monitor.models import Site
 
 WEBHOOK = "https://discord.example/webhook"
@@ -49,10 +49,10 @@ def test_alert_message_for_down_and_up(site):
 
 
 @patch("monitor.alerts.send_discord_message")
-@patch("monitor.checks.requests.get")
-def test_check_site_alerts_once_per_change(mock_get, mock_send, site):
+@patch("monitor.checks.fetch")
+def test_check_site_alerts_once_per_change(mock_fetch, mock_send, site):
     # up, down, down, down, up: should alert twice (DOWN, then UP)
-    mock_get.side_effect = [Mock(status_code=code, elapsed=timedelta(0)) for code in (200, 500, 500, 500, 200)]
+    mock_fetch.side_effect = [Answer(code, first_ms=80, total_ms=100) for code in (200, 500, 500, 500, 200)]
 
     for _ in range(5):
         check_site(site)
@@ -94,10 +94,10 @@ def test_send_returns_false_when_discord_is_unreachable(mock_post, monkeypatch):
 
 
 @patch("monitor.alerts.requests.post")
-@patch("monitor.checks.requests.get")
-def test_check_is_saved_even_if_discord_fails(mock_get, mock_post, site, monkeypatch):
+@patch("monitor.checks.fetch")
+def test_check_is_saved_even_if_discord_fails(mock_fetch, mock_post, site, monkeypatch):
     monkeypatch.setenv("DISCORD_WEBHOOK_URL", WEBHOOK)
-    mock_get.return_value = Mock(status_code=500, elapsed=timedelta(0))  # down → tries to alert
+    mock_fetch.return_value = Answer(500, first_ms=80, total_ms=100)  # down → tries to alert
     mock_post.side_effect = requests.ConnectionError("no route")
 
     check = check_site(site)
