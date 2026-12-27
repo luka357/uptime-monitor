@@ -44,6 +44,9 @@ if os.environ.get('RENDER'):
     # Send the login cookies only over HTTPS.
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Visitors use the page's address, and Render passes /api/... on to us (see render.yaml).
+    # Django must know that forms from there are ours.
+    CSRF_TRUSTED_ORIGINS = ['https://uptime-monitor-m0yv.onrender.com']
 
 
 # Application definition
@@ -56,6 +59,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'accounts',
     'monitor',
 ]
 
@@ -158,8 +162,10 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'  # collectstatic copies the files here wh
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Django REST Framework: return long lists in pages of 50 (?page=2 for the next one)
 REST_FRAMEWORK = {
+    # Users are recognised by the login cookie only.
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
+    # Return long lists in pages of 50 (?page=2 for the next one)
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 50,
 }

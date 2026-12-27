@@ -9,6 +9,38 @@ export async function getJson(url) {
   return response.json()
 }
 
+// Send data to our API (POST) and return the JSON answer. If Django refuses, the error's `answer` says why.
+export async function sendJson(url, data = {}) {
+  // Django gave us this cookie. Sending its value back proves that the request comes from our own page:
+  // other websites can't read our cookies.
+  const token = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] ?? ''
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
+    body: JSON.stringify(data),
+  })
+  if (response.status === 204) return null // done, and nothing to tell
+  const answer = await response.json().catch(() => null) // null: not JSON, for example a crash page
+  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { answer })
+  return answer
+}
+
+// Who is logged in: [user, setUser]. user is null until we know, then { username }, with null for nobody.
+export function useUser(isOn) {
+  const [user, setUser] = useState(null)
+  useEffect(() => {
+    if (!isOn) return
+    let ignore = false
+    getJson('/api/auth/me/')
+      .then((answer) => !ignore && setUser(answer))
+      .catch(() => {}) // the page works without accounts too
+    return () => {
+      ignore = true
+    }
+  }, [isOn])
+  return [user, setUser]
+}
+
 // A number that goes up by 1 every `ms` milliseconds, but only while the tab is visible.
 // Put it in an effect's dependency list to re-run that effect on a timer.
 // A hidden tab asks for nothing, so a forgotten one doesn't keep the free database awake.

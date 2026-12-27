@@ -150,3 +150,15 @@
 - Branch `readme` (made on top of `spin-ring`): README rewritten with the live link, a moving demo (`docs/demo.webp`, test data), a diagram of all parts and "What broke, and how it was fixed". Luka must be able to tell each of those stories himself. Next: the 2-minute spoken explanation.
 - PRs #18 and #19 merged and online. Luka likes the swaying and how the ring rolls after a swipe, so both stay as they were.
 - The real problem Luka saw was another one: after turning the ring, scrolling down unwound every full turn at once, very fast. The code remembered full turns. Now it forgets them (`turnRing()` in `coreScene.js`). Same branch.
+
+## 2026-12-27 — Accounts, step 1 (branch `accounts`)
+
+- PR #20 merged and online. Introduction film finished (38 s, widescreen); it is on Luka's PC, not in the repo.
+- New app `accounts`: sign up, log in, log out, "who am I". Django's own users and sessions, no new package. 25 new tests, 88 in total.
+- Login is a session cookie that JavaScript can't read (HttpOnly), so forms need CSRF protection. Limits: about 10 login tries per name a minute, 30 new accounts an hour (per gunicorn worker, and we run 2).
+- The "Log in" button shows only with `npm run dev` until users can add their own sites (`HAS_ACCOUNTS` in `App.jsx`).
+- Learned: passwords are saved as a hash, which can't be turned back. Weak ones can still be guessed, so they are refused.
+- After the merge, check online: does the login cookie get through Render's forwarding?
+- Next step: every site belongs to a user; add and delete your own, at most 3. Block private addresses (SSRF) before strangers can enter any. Then own Discord webhooks.
+- Eye button in the password field: shows or hides what is typed (`PasswordInput` in `Account.jsx`). Learned: a button in a form sends the form unless it has `type="button"`.
+- Agreed order: My sites, then GitHub and Google login (OAuth, probably `django-allauth`), then own Discord alerts, then show the "Log in" button to everybody.

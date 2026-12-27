@@ -16,6 +16,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY manage.py .
 COPY config config
+COPY accounts accounts
 COPY monitor monitor
 
 # Gather the admin's CSS and JS in one folder. Django needs some key to start; this one is used only here.
