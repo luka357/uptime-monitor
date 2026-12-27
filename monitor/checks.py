@@ -1,18 +1,19 @@
 import logging
 import ssl
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import certifi
-import requests
-from urllib3.exceptions import NameResolutionError
+from django.db import IntegrityError, transaction
 
 from .alerts import notify_if_status_changed
+from .fetch import fetch
 from .models import Check, Site
 
 logger = logging.getLogger(__name__)
 
-# How long to wait for a site before we call it "down" (in seconds).
-TIMEOUT_SECONDS = 10
+# How many websites we open at the same time, so a slow one doesn't hold up the others.
+WORKERS = 8
 
 
 def is_up_status(status_code):
@@ -22,53 +23,30 @@ def is_up_status(status_code):
     return 200 <= status_code < 400
 
 
-def explain_error(exc):
-    """Say in a few words why we got no answer. People read this in Discord and on the page."""
-    # The order matters: a timeout while connecting is also a ConnectionError, and so is an SSLError.
-    if isinstance(exc, requests.Timeout):
-        return f"no answer within {TIMEOUT_SECONDS} seconds"
-    if isinstance(exc, requests.exceptions.SSLError):
-        return "secure connection (HTTPS) failed"
-    if isinstance(exc, requests.TooManyRedirects):
-        return "too many redirects"
-    if isinstance(exc, requests.ConnectionError):
-        # requests hides the exact reason one level deeper, in the error it was made from.
-        reason = getattr(exc.args[0], "reason", None) if exc.args else None
-        return "address not found" if isinstance(reason, NameResolutionError) else "could not connect"
-    return "the request failed"
-
-
 def check_site(site):
-    """Ping one site once, save the result, alert on up/down changes, and return the Check."""
+    """Open one site, save the result, alert on up/down changes, and return the Check."""
+    return save_answer(site, fetch(site.url))
+
+
+def save_answer(site, answer):
+    """Save what we learned as a Check, and send an alert if the site went down or came back."""
     previous = site.checks.first()  # the newest earlier check, or None for a new site
-    check = save_check(site)
+    if answer.status_code is None:
+        check = Check.objects.create(site=site, is_up=False, error=answer.error)
+    else:
+        # A big difference between the two: the rest of the page came late.
+        logger.info("Timing %s: answer began after %d ms, complete after %d ms",
+                    site.name, answer.first_ms, answer.total_ms)
+        up = is_up_status(answer.status_code)
+        check = Check.objects.create(
+            site=site,
+            is_up=up,
+            status_code=answer.status_code,
+            response_time_ms=answer.total_ms,
+            error="" if up else f"HTTP {answer.status_code}",
+        )
     notify_if_status_changed(site, previous, check)
     return check
-
-
-def save_check(site):
-    """Request the site's URL once and save the result as a Check row."""
-    start = time.perf_counter()
-    try:
-        response = requests.get(site.url, timeout=TIMEOUT_SECONDS)
-    except requests.RequestException as exc:
-        # No HTTP response at all: DNS failure, refused connection, timeout, bad SSL...
-        # The full technical text goes to the server's log, for the developer.
-        logger.warning("Check of %s failed: %s", site.name, exc)
-        return Check.objects.create(site=site, is_up=False, error=explain_error(exc))
-
-    elapsed_ms = int((time.perf_counter() - start) * 1000)
-    # response.elapsed stops when the answer begins. A big difference: the rest of the page came late.
-    first_ms = response.elapsed.total_seconds() * 1000
-    logger.info("Timing %s: answer began after %d ms, complete after %d ms", site.name, first_ms, elapsed_ms)
-    up = is_up_status(response.status_code)
-    return Check.objects.create(
-        site=site,
-        is_up=up,
-        status_code=response.status_code,
-        response_time_ms=elapsed_ms,
-        error="" if up else f"HTTP {response.status_code}",
-    )
 
 
 def log_own_speed():
@@ -83,6 +61,17 @@ def log_own_speed():
 
 
 def check_all_sites():
-    """Run check_site for every active site. The scheduler calls this."""
+    """Check every active site. The scheduler calls this."""
     log_own_speed()
-    return [check_site(site) for site in Site.objects.filter(is_active=True)]
+    sites = list(Site.objects.filter(is_active=True))
+    checks = []
+    # The threads only open websites. Saving happens here, so they need no database connections.
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        for site, answer in zip(sites, pool.map(fetch, [site.url for site in sites])):
+            try:
+                with transaction.atomic():
+                    check = save_answer(site, answer)
+                checks.append(check)
+            except IntegrityError:
+                logger.info("Site %d was deleted while we checked it", site.pk)
+    return checks

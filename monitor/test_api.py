@@ -1,9 +1,10 @@
 from datetime import timedelta
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
 
+from monitor.fetch import Answer
 from monitor.models import Check, Site
 
 TOKEN = "test-token"
@@ -141,9 +142,9 @@ def test_run_checks_rejects_everyone_when_token_not_set(client, site, monkeypatc
     assert Check.objects.count() == 0
 
 
-@patch("monitor.checks.requests.get")
-def test_run_checks_with_right_token_checks_sites(mock_get, client, site, token):
-    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
+@patch("monitor.checks.fetch")
+def test_run_checks_with_right_token_checks_sites(mock_fetch, client, site, token):
+    mock_fetch.return_value = Answer(200, first_ms=80, total_ms=100)
 
     response = client.post("/api/run-checks/", HTTP_AUTHORIZATION=f"Bearer {TOKEN}")
 

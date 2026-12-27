@@ -2,14 +2,20 @@ import os
 import secrets
 from datetime import timedelta
 
-from django.db.models import Avg, Count, Q
+from django.contrib.auth.models import User
+from django.db import transaction
+from django.db.models import Avg, Count, F, Q
 from django.db.models.functions import Trunc
 from django.utils import timezone
-from rest_framework import status, viewsets
+from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action, api_view
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
-from .checks import check_all_sites
+from .checks import check_all_sites, save_answer
+from .fetch import NOT_FOUND, PRIVATE, fetch
 from .models import Site
 from .serializers import CheckSerializer, SiteSerializer
 
@@ -31,11 +37,58 @@ def bad_days_response():
     )
 
 
-class SiteViewSet(viewsets.ReadOnlyModelViewSet):
-    """GET /api/sites/ lists all sites, GET /api/sites/<id>/ shows one."""
+MAX_SITES_PER_USER = 3
+MAX_USER_SITES = 50  # of all users together: a run must finish before gunicorn stops it (120 s)
 
-    queryset = Site.objects.order_by("id")  # a fixed order keeps pages consistent
+
+class AddSiteThrottle(UserRateThrottle):
+    """Adding a site opens it at once. Without a limit, somebody could use us to flood a website."""
+
+    scope = "add-site"
+    rate = "20/hour"
+
+
+def refuse_if_full(user):
+    if user.sites.count() >= MAX_SITES_PER_USER:
+        raise ValidationError({"detail": f"You can have at most {MAX_SITES_PER_USER} sites."})
+    if Site.objects.filter(owner__isnull=False).count() >= MAX_USER_SITES:
+        raise ValidationError({"detail": "This small server is full. Please try again another day."})
+
+
+class SiteViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.ReadOnlyModelViewSet):
+    """/api/sites/: GET lists, POST adds. /api/sites/<id>/: GET shows one, DELETE removes it."""
+
     serializer_class = SiteSerializer
+
+    def get_queryset(self):
+        """Only the sites this visitor may see. For all others the answer is 404, as if they didn't exist."""
+        user = self.request.user
+        mine = Q(owner=user) if user.is_authenticated else Q(pk__in=[])
+        public = Q(owner__isnull=True)
+        sites = Site.objects.filter(mine if self.action == "destroy" else mine | public)
+        # My own sites first, then the public ones. A fixed order keeps pages consistent.
+        return sites.order_by(F("owner").asc(nulls_last=True), "id")
+
+    def get_permissions(self):
+        return [IsAuthenticated() if self.action in ("create", "destroy") else AllowAny()]
+
+    def get_throttles(self):
+        return [AddSiteThrottle()] if self.action == "create" else []
+
+    def perform_create(self, serializer):
+        """Open the new site once before saving it: typing mistakes show at once, and so does the first check."""
+        user = self.request.user
+        refuse_if_full(user)
+        answer = fetch(serializer.validated_data["url"])
+        if answer.error == PRIVATE:
+            raise ValidationError({"url": ["This address is private. Only public websites can be checked."]})
+        if answer.error == NOT_FOUND:
+            raise ValidationError({"url": ["This address doesn't exist. Is it spelled right?"]})
+        with transaction.atomic():
+            # Lock the user's row: two requests at the same moment must not both become site number 3.
+            User.objects.select_for_update().get(pk=user.pk)
+            refuse_if_full(user)
+            save_answer(serializer.save(owner=user), answer)
 
     @action(detail=True)
     def checks(self, request, pk=None):

@@ -601,7 +601,7 @@ h3 {
   }
 }
 
-/* --- Account: the button in the header and the window with the form --- */
+/* --- Account and own sites: links, windows and forms --- */
 .link {
   padding: 8px 0;
   text-decoration: underline;
@@ -623,7 +623,7 @@ h3 {
   text-overflow: ellipsis;
   color: var(--muted);
 }
-.account {
+.dialog {
   width: min(400px, 100vw - 32px);
   padding: 0;
   border: 1px solid var(--line);
@@ -633,26 +633,28 @@ h3 {
   font: 16px/1.5 var(--sans);
   white-space: normal;
 }
-.account::backdrop {
+.dialog::backdrop {
   background: rgb(5 8 7 / 0.72);
   backdrop-filter: blur(6px);
 }
-.account form {
+.dialog-body {
   position: relative;
-  display: grid;
-  gap: 18px;
   padding: 28px;
 }
-.account h3 {
+.dialog :is(.dialog-body, form) {
+  display: grid;
+  gap: 18px;
+}
+.dialog h3 {
   font-size: 22px;
   color: var(--ink);
 }
-.account :is(label, .field) {
+.dialog :is(label, .field) {
   display: grid;
   gap: 6px;
   font-size: 14px;
 }
-.account input {
+.dialog input {
   min-width: 0;
   height: 46px;
   padding: 0 14px;
@@ -662,14 +664,14 @@ h3 {
   color: var(--ink);
   font: 16px var(--sans); /* smaller than 16px makes iPhones zoom in */
 }
-.account input[aria-invalid='true'] {
+.dialog input[aria-invalid='true'] {
   border-color: var(--down);
 }
 .password {
   position: relative;
   display: grid;
 }
-.account .password input {
+.dialog .password input {
   padding-right: 52px; /* room for the eye */
 }
 .password input::-ms-reveal {
@@ -710,4 +712,34 @@ h3 {
   height: 44px;
   color: var(--muted);
   font-size: 24px;
+}
+.dialog-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.cancel {
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+}
+.submit.danger {
+  background: var(--down);
+}
+.my-sites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.pill {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--muted);
+  border-radius: 21px;
+}
+.pill:hover {
+  border-color: var(--ink);
 }

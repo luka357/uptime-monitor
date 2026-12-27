@@ -4,7 +4,7 @@ from .models import Check, Site
 
 @admin.register(Site)
 class SiteAdmin(admin.ModelAdmin):
-    list_display = ["name", "url", "is_active", "created_at"]
+    list_display = ["name", "url", "owner", "is_active", "created_at"]
 
 @admin.register(Check)
 class CheckAdmin(admin.ModelAdmin):

@@ -9,13 +9,13 @@ export async function getJson(url) {
   return response.json()
 }
 
-// Send data to our API (POST) and return the JSON answer. If Django refuses, the error's `answer` says why.
-export async function sendJson(url, data = {}) {
+// Send data to our API and return the JSON answer. If Django refuses, the error's `answer` says why.
+export async function sendJson(url, data = {}, method = 'POST') {
   // Django gave us this cookie. Sending its value back proves that the request comes from our own page:
   // other websites can't read our cookies.
   const token = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] ?? ''
   const response = await fetch(url, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
     body: JSON.stringify(data),
   })

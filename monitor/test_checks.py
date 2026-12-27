@@ -1,11 +1,9 @@
-from datetime import timedelta
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
-import requests
-from urllib3.exceptions import MaxRetryError, NameResolutionError
 
-from monitor.checks import check_all_sites, check_site, explain_error, is_up_status
+from monitor.checks import check_all_sites, check_site, is_up_status, save_answer
+from monitor.fetch import Answer
 from monitor.models import Check, Site
 
 
@@ -23,9 +21,9 @@ def test_is_up_status(code, expected):
     assert is_up_status(code) is expected
 
 
-@patch("monitor.checks.requests.get")
-def test_check_site_saves_up_check_for_200(mock_get, site):
-    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
+@patch("monitor.checks.fetch")
+def test_check_site_saves_up_check_for_200(mock_fetch, site):
+    mock_fetch.return_value = Answer(200, first_ms=80, total_ms=100)
 
     check = check_site(site)
 
@@ -36,9 +34,9 @@ def test_check_site_saves_up_check_for_200(mock_get, site):
     assert Check.objects.count() == 1
 
 
-@patch("monitor.checks.requests.get")
-def test_check_site_saves_down_check_for_500(mock_get, site):
-    mock_get.return_value = Mock(status_code=500, elapsed=timedelta(0))
+@patch("monitor.checks.fetch")
+def test_check_site_saves_down_check_for_500(mock_fetch, site):
+    mock_fetch.return_value = Answer(500, first_ms=80, total_ms=100)
 
     check = check_site(site)
 
@@ -47,63 +45,21 @@ def test_check_site_saves_down_check_for_500(mock_get, site):
     assert check.error == "HTTP 500"
 
 
-@patch("monitor.checks.requests.get")
-def test_check_site_saves_down_check_on_timeout(mock_get, site):
-    mock_get.side_effect = requests.Timeout("timed out")
+@patch("monitor.checks.fetch")
+def test_check_site_saves_down_check_without_an_answer(mock_fetch, site):
+    mock_fetch.return_value = Answer(error="could not connect")
 
     check = check_site(site)
 
     assert check.is_up is False
     assert check.status_code is None
     assert check.response_time_ms is None
-    assert check.error == "no answer within 10 seconds"
+    assert check.error == "could not connect"
 
 
-@patch("monitor.checks.requests.get")
-def test_check_site_saves_down_check_on_connection_error(mock_get, site):
-    mock_get.side_effect = requests.ConnectionError("name not resolved")
-
-    check = check_site(site)
-
-    assert check.is_up is False
-    assert check.error == "could not connect"  # short, without the technical text
-
-
-# What requests raises when an address doesn't exist: the real reason is hidden inside.
-NOT_FOUND = requests.ConnectionError(
-    MaxRetryError(None, "/", reason=NameResolutionError("example.invalid", None, OSError("unknown")))
-)
-
-
-@pytest.mark.parametrize(
-    "exc, expected",
-    [
-        (NOT_FOUND, "address not found"),
-        (requests.ConnectionError("refused"), "could not connect"),
-        (requests.ConnectionError(), "could not connect"),
-        (requests.ConnectTimeout("slow"), "no answer within 10 seconds"),
-        (requests.ReadTimeout("slow"), "no answer within 10 seconds"),
-        (requests.exceptions.SSLError("bad certificate"), "secure connection (HTTPS) failed"),
-        (requests.TooManyRedirects("loop"), "too many redirects"),
-        (requests.RequestException("something else"), "the request failed"),
-    ],
-)
-def test_explain_error(exc, expected):
-    assert explain_error(exc) == expected
-
-
-@patch("monitor.checks.requests.get")
-def test_check_site_uses_a_timeout(mock_get, site):
-    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
-
-    check_site(site)
-
-    mock_get.assert_called_once_with(site.url, timeout=10)
-
-
-@patch("monitor.checks.requests.get")
-def test_check_all_sites_skips_inactive_sites(mock_get, site):
-    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
+@patch("monitor.checks.fetch")
+def test_check_all_sites_skips_inactive_sites(mock_fetch, site):
+    mock_fetch.return_value = Answer(200, first_ms=80, total_ms=100)
     Site.objects.create(name="Old", url="https://old.example.com/", is_active=False)
 
     checks = check_all_sites()
@@ -112,12 +68,30 @@ def test_check_all_sites_skips_inactive_sites(mock_get, site):
     assert checks[0].site == site
 
 
-@patch("monitor.checks.requests.get")
-def test_check_all_sites_logs_who_was_slow(mock_get, site, caplog):
-    mock_get.return_value = Mock(status_code=200, elapsed=timedelta(0))
+@patch("monitor.checks.fetch")
+def test_check_all_sites_logs_who_was_slow(mock_fetch, site, caplog):
+    mock_fetch.return_value = Answer(200, first_ms=80, total_ms=100)
 
     with caplog.at_level("INFO"):
         check_all_sites()
 
     assert "Timing our own computer: " in caplog.text
     assert "Timing Spotly: " in caplog.text
+
+
+@pytest.mark.django_db(transaction=True)
+@patch("monitor.checks.fetch")
+def test_a_site_deleted_during_the_run_does_not_stop_the_others(mock_fetch):
+    gone = Site.objects.create(name="Gone", url="https://gone.example/")
+    Site.objects.create(name="Spotly", url="https://example.com/")
+    mock_fetch.return_value = Answer(200, first_ms=80, total_ms=100)
+
+    def delete_first(site, answer):
+        if site == gone:
+            Site.objects.filter(pk=gone.pk).delete()
+        return save_answer(site, answer)
+
+    with patch("monitor.checks.save_answer", delete_first):
+        checks = check_all_sites()
+
+    assert [check.site.name for check in checks] == ["Spotly"]
