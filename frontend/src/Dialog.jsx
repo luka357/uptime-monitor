@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 
-// Django's messages for one field, below that field.
+// Django's message for one field, below that field. Only the first: one thing to fix at a time.
 export function FieldError({ id, messages }) {
   if (!messages) return null
-  return <span id={id} className="field-error">{messages.join(' ')}</span>
+  return <span id={id} className="field-error">{messages[0]}</span>
 }
 
-// A window on top of the page. Escape, the × and a click next to it call onClose.
+// A window on top of the page. Only Escape and the × close it: a tap next to it, easy to do
+// by accident on a phone, would throw away what is typed.
 export default function Dialog({ title, onClose, children }) {
   const dialog = useRef(null)
 
@@ -18,8 +19,7 @@ export default function Dialog({ title, onClose, children }) {
   }, [])
 
   return (
-    <dialog ref={dialog} className="dialog" aria-labelledby="dialog-title" onCancel={onClose}
-      onPointerDown={(event) => event.target === dialog.current && onClose()}>
+    <dialog ref={dialog} className="dialog" aria-labelledby="dialog-title" onCancel={onClose}>
       <div className="dialog-body">
         <h3 id="dialog-title">{title}</h3>
         {children}

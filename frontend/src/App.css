@@ -141,9 +141,16 @@ h1 {
   margin-block: auto;
 }
 h2 {
-  /* One wide letter is about 0.86 of the font size. Divide the space by the number of letters,
+  /* App.jsx measures the widest line and the widest word. As big as fits on one line, but at least
+     --smallest: then the line breaks between words. A very long word gets smaller, so it never breaks.
      58vw keeps the title left of the core. */
-  font-size: max(30px, min(11vw, 58vw / (var(--letters) * 0.86), 25svh));
+  --space: 58vw;
+  --biggest: min(11vw, 25svh);
+  --smallest: 30px;
+  font-size: min(
+    max(var(--smallest), min(var(--biggest), var(--space) / var(--line-width, 8))),
+    var(--space) / var(--word-width, 8)
+  );
   font-family: var(--display);
   font-weight: 800;
   font-stretch: 130%;
@@ -161,9 +168,20 @@ h2 {
   -webkit-text-stroke: max(1.5px, 0.014em) var(--state);
   transition: -webkit-text-stroke-color 0.4s;
 }
+h2 .sr-only {
+  font-kerning: none; /* the visible letters are separate boxes, so they have no kerning either */
+}
+/* Next to a very long name, the state keeps a readable size. */
+.title-state {
+  font-size: max(1em, var(--smallest));
+}
+.word {
+  display: flex;
+}
 .letters {
   display: flex;
   flex-wrap: wrap;
+  column-gap: 0.25em;
   overflow: clip;
   overflow-clip-margin: 0.04em;
 }
@@ -252,10 +270,10 @@ h3 {
     scroll-behavior: smooth;
   }
   /* Letters rise and stretch from narrow to wide: the font's width can be animated. */
-  .letters > span {
+  .word > span {
     animation: letter-in 0.9s var(--ease) calc(var(--i) * 45ms) both;
   }
-  .title-state .letters > span {
+  .title-state .word > span {
     animation-delay: calc(0.2s + var(--i) * 45ms);
   }
   @keyframes letter-in {
@@ -548,7 +566,9 @@ h3 {
     margin-block: auto 28px;
   }
   h2 {
-    font-size: max(28px, min(14vw, 88vw / (var(--letters) * 0.86), 12svh));
+    --space: calc(100vw - 2 * var(--gutter));
+    --biggest: min(14vw, 12svh);
+    --smallest: 28px;
   }
 }
 @media (max-width: 600px) {
@@ -556,11 +576,18 @@ h3 {
   .hb-line {
     stroke-width: 1.1;
   }
-  .clock {
+  /* Not enough room for everything: the coloured dots on the site buttons say the same as the summary. */
+  .clock,
+  .summary {
     display: none;
   }
   .page-head {
-    gap: 12px;
+    gap: 16px;
+  }
+  /* A long user name gets shorter (…), "Log out" always fits. */
+  .account-head,
+  .account-name {
+    min-width: 0;
   }
   .page-head .mono {
     font-size: 12px;

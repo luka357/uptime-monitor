@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import Account from './Account.jsx'
 import './App.css'
 import { formatAgo, formatDate, formatTime, formatUrl } from './format.js'
@@ -61,16 +61,57 @@ function RangeToggle({ value, onChange }) {
   )
 }
 
+// Measures the title, so its size can be chosen to fit the screen (see h2 in App.css).
+// Letters have different widths (W is much wider than I), so counting them isn't enough.
+function useTitleWidth(text) {
+  const title = useRef(null)
+
+  useLayoutEffect(() => {
+    const element = title.current
+    function measure() {
+      const range = document.createRange()
+      let line = 0
+      let word = 0
+      // The hidden text for screen readers has the final width; the visible letters are still moving.
+      for (const { firstChild: node } of element.querySelectorAll('.sr-only')) {
+        const fontSize = parseFloat(getComputedStyle(node.parentElement).fontSize)
+        const width = (from, to) => {
+          range.setStart(node, from)
+          range.setEnd(node, to)
+          return range.getBoundingClientRect().width / fontSize // in "em": the same at every size
+        }
+        line = Math.max(line, width(0, node.length))
+        for (const match of node.data.matchAll(/\S+/g)) {
+          word = Math.max(word, width(match.index, match.index + match[0].length))
+        }
+      }
+      element.style.setProperty('--line-width', line)
+      element.style.setProperty('--word-width', word)
+    }
+    measure()
+    document.fonts.addEventListener('loadingdone', measure) // our font arrives later and is wider
+    return () => document.fonts.removeEventListener('loadingdone', measure)
+  }, [text])
+
+  return title
+}
+
 // One line of the giant title. Every letter rises into place a moment after the one before it.
 // Screen readers get the whole word instead of single letters.
 function TitleLine({ text, className }) {
+  const words = text.split(/\s+/)
+  // How many letters come before each word, so the letters keep rising one after another.
+  const starts = words.map((_, i) => words.slice(0, i).join('').length)
   return (
     <span className={className}>
-      <span className="sr-only">{text} </span>
+      <span className="sr-only">{text}</span>
       {/* key: a new text is a new element, so its entrance plays again */}
       <span key={text} className="letters" aria-hidden="true">
-        {[...text].map((letter, i) => (
-          <span key={i} style={{ '--i': i }}>{letter === ' ' ? '\u00a0' : letter}</span>
+        {/* A long title goes to the next line between words, never inside one. */}
+        {words.map((word, w) => (
+          <span key={w} className="word">
+            {[...word].map((letter, i) => <span key={i} style={{ '--i': starts[w] + i }}>{letter}</span>)}
+          </span>
         ))}
       </span>
     </span>
@@ -81,13 +122,12 @@ function TitleLine({ text, className }) {
 function Hero({ sites, site, getState, onSelect, now }) {
   const state = getState(site)
   const { latest } = site.status
-  // The longest line decides the font size, so any site name fits (see h2 in App.css).
-  const longest = Math.max(site.name.length, state.headline.length)
+  const title = useTitleWidth(`${site.name} ${state.headline}`)
 
   return (
     <section className="hero" data-state={state.kind}>
       <div className="hero-title">
-        <h2 style={{ '--letters': longest }}>
+        <h2 ref={title}>
           <TitleLine text={site.name} className="title-name" />
           <TitleLine text={state.headline} className="title-state" />
         </h2>
@@ -208,7 +248,7 @@ export default function App() {
 
       <header className="page-head" data-state={pageState}>
         <h1>Uptime Monitor</h1>
-        {sites.length > 0 && <p className="mono">{summaryText(sites.map((s) => getState(s).kind))}</p>}
+        {sites.length > 0 && <p className="mono summary">{summaryText(sites.map((s) => getState(s).kind))}</p>}
         <p className="mono clock">{new Date(now).toISOString().slice(11, 19)} UTC</p>
         <Account user={user} onChange={(newUser) => { setUser(newUser); setSelectedId(null); reload() }} />
       </header>
