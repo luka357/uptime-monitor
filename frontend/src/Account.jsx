@@ -12,6 +12,28 @@ function FieldError({ id, messages }) {
   return <span id={id} className="field-error">{messages.join(' ')}</span>
 }
 
+// The password field with an eye button that shows or hides what is typed.
+function PasswordInput(props) {
+  const [isVisible, setIsVisible] = useState(false)
+  return (
+    <div className="password">
+      {/* The only difference: "text" shows the letters, "password" shows dots. */}
+      <input {...props} type={isVisible ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck="false" />
+      {/* type="button": without it, a click would send the form.
+          preventDefault: the cursor stays in the field, so a phone keeps its keyboard open. */}
+      <button type="button" className="eye" aria-label="Show password" aria-pressed={isVisible}
+        onMouseDown={(event) => event.preventDefault()} onClick={() => setIsVisible(!isVisible)}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+          {isVisible && <path d="M4 20 20 4" />}
+        </svg>
+      </button>
+    </div>
+  )
+}
+
 // The window with the form for logging in or signing up.
 function AccountDialog({ onDone, onClose }) {
   const [mode, setMode] = useState('login')
@@ -51,14 +73,14 @@ function AccountDialog({ onDone, onClose }) {
             maxLength={mode === 'signup' ? 30 : 150} aria-invalid={Boolean(errors.username)} aria-describedby="name-error" />
           <FieldError id="name-error" messages={errors.username} />
         </label>
-        <label>
-          Password
-          {/* new-password: the browser offers to make a strong one */}
-          <input name="password" type="password" required maxLength={128}
+        <div className="field">
+          <label htmlFor="password">Password</label>
+          {/* new-password: the browser offers to make a strong one. key: hidden again in the other form. */}
+          <PasswordInput key={mode} id="password" name="password" required maxLength={128}
             autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
             aria-invalid={Boolean(errors.password)} aria-describedby="password-error" />
           <FieldError id="password-error" messages={errors.password} />
-        </label>
+        </div>
         {errors.detail && <p className="field-error" role="alert">{errors.detail}</p>}
         <button className="submit" disabled={isSending}>{isSending ? 'One moment…' : texts.button}</button>
         <p className="muted">

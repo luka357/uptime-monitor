@@ -160,3 +160,5 @@
 - Learned: passwords are saved as a hash, which can't be turned back. Weak ones can still be guessed, so they are refused.
 - After the merge, check online: does the login cookie get through Render's forwarding?
 - Next step: every site belongs to a user; add and delete your own, at most 3. Block private addresses (SSRF) before strangers can enter any. Then own Discord webhooks.
+- Eye button in the password field: shows or hides what is typed (`PasswordInput` in `Account.jsx`). Learned: a button in a form sends the form unless it has `type="button"`.
+- Agreed order: My sites, then GitHub and Google login (OAuth, probably `django-allauth`), then own Discord alerts, then show the "Log in" button to everybody.
