@@ -1,9 +1,10 @@
 import { lazy, Suspense, useState } from 'react'
+import Account from './Account.jsx'
 import './App.css'
 import { formatAgo, formatDate, formatTime, formatUrl } from './format.js'
 import Heartbeat from './Heartbeat.jsx'
 import { DAY_MS, findOutages, historyStart } from './history.js'
-import { useDashboard, useNow, useRefresh } from './hooks.js'
+import { useDashboard, useNow, useRefresh, useUser } from './hooks.js'
 import Numbers from './Numbers.jsx'
 import SiteList from './SiteList.jsx'
 
@@ -15,6 +16,9 @@ const PulseCore = lazy(() => pulseCoreCode)
 
 const REFRESH_MS = 2 * 60 * 1000 // reload data every 2 min; new checks come only every 12 min
 const STALE_MS = 30 * 60 * 1000 // no check for 30 min (2 missed cron runs) = "no signal"
+
+// Accounts are useful only when users can add their own sites. Until then: only with `npm run dev`.
+const HAS_ACCOUNTS = import.meta.env.DEV
 
 const RANGES = [
   { days: 1, label: '24h', text: 'last 24 hours' },
@@ -168,6 +172,7 @@ export default function App() {
   const [testChecks, setTestChecks] = useState(0) // how often "new check" was clicked
   const refresh = useRefresh(REFRESH_MS) // changes every 2 min, which makes useDashboard reload
   const { data, error } = useDashboard(days, refresh)
+  const [user, setUser] = useUser(HAS_ACCOUNTS)
   const now = useNow(1000) // re-render every second so "checked X ago" counts up
 
   const sites = data?.sites ?? []
@@ -201,6 +206,7 @@ export default function App() {
         <h1>Uptime Monitor</h1>
         {sites.length > 0 && <p className="mono">{summaryText(sites.map((s) => getState(s).kind))}</p>}
         <p className="mono clock">{new Date(now).toISOString().slice(11, 19)} UTC</p>
+        <Account user={user} onChange={setUser} />
       </header>
 
       <main data-state={pageState} aria-busy={data !== null && data.days !== days && !error}>

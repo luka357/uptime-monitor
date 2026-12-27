@@ -7,8 +7,9 @@ export default defineConfig({
   server: {
     // In development, send /api/... requests on to Django (python manage.py runserver).
     // The browser only talks to Vite, so no CORS setup is needed locally.
+    // changeOrigin: false = Django sees the page's own address, so it accepts the login form.
     proxy: {
-      '/api': 'http://127.0.0.1:8000',
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
     },
   },
 })
