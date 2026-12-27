@@ -689,6 +689,9 @@ h3 {
 .eye:is(:hover, [aria-pressed='true']) {
   color: var(--ink);
 }
+.hint {
+  font-size: 14px;
+}
 .field-error {
   color: var(--down);
   font-size: 14px;

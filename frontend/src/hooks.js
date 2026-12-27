@@ -26,10 +26,9 @@ export async function sendJson(url, data = {}, method = 'POST') {
 }
 
 // Who is logged in: [user, setUser]. user is null until we know, then { username }, with null for nobody.
-export function useUser(isOn) {
+export function useUser() {
   const [user, setUser] = useState(null)
   useEffect(() => {
-    if (!isOn) return
     let ignore = false
     getJson('/api/auth/me/')
       .then((answer) => !ignore && setUser(answer))
@@ -37,7 +36,7 @@ export function useUser(isOn) {
     return () => {
       ignore = true
     }
-  }, [isOn])
+  }, [])
   return [user, setUser]
 }
 

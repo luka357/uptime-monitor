@@ -66,6 +66,7 @@ function AccountDialog({ onDone, onClose }) {
             aria-invalid={Boolean(errors.password)} aria-describedby="password-error" />
           <FieldError id="password-error" messages={errors.password} />
         </div>
+        {mode === 'signup' && <p className="muted hint">Keep your password safe: it can't be reset by email yet.</p>}
         {errors.detail && <p className="field-error" role="alert">{errors.detail}</p>}
         <button className="submit" disabled={isSending}>{isSending ? 'One moment…' : texts.button}</button>
         <p className="muted">
