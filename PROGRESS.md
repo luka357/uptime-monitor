@@ -174,3 +174,7 @@
 - Only our own sites send alerts to our Discord. Users get their own alerts in a later step.
 - Bugs the tests found: port 99999 crashed the server, and a site deleted during a run was still counted.
 - Next step: GitHub and Google login.
+- PR #22 merged and online.
+- New order: first show the "Log in" button to everybody (branch `show-login`), because Luka wants to show Guja the page only when users can add their own sites. Then GitHub and Google login, then own alerts.
+- First check with the new fetching code on Render worked (12:24 UTC, both sites up).
+- Learned: hiding a button is not protection. Django makes the account, so the rules must be in Django. Ask Luka again: why could somebody sign up without the button?

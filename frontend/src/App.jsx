@@ -18,9 +18,6 @@ const PulseCore = lazy(() => pulseCoreCode)
 const REFRESH_MS = 2 * 60 * 1000 // reload data every 2 min; new checks come only every 12 min
 const STALE_MS = 30 * 60 * 1000 // no check for 30 min (2 missed cron runs) = "no signal"
 
-// Accounts are useful only when users can add their own sites. Until then: only with `npm run dev`.
-const HAS_ACCOUNTS = import.meta.env.DEV
-
 const RANGES = [
   { days: 1, label: '24h', text: 'last 24 hours' },
   { days: 7, label: '7d', text: 'last 7 days' },
@@ -174,7 +171,7 @@ export default function App() {
   const refresh = useRefresh(REFRESH_MS) // changes every 2 min, which makes useDashboard reload
   const [changes, setChanges] = useState(0) // goes up after log in, log out, add and delete: load again
   const { data, error } = useDashboard(days, `${refresh} ${changes}`)
-  const [user, setUser] = useUser(HAS_ACCOUNTS)
+  const [user, setUser] = useUser()
   const now = useNow(1000) // re-render every second so "checked X ago" counts up
 
   const sites = data?.sites ?? []
