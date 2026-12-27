@@ -183,6 +183,9 @@
 ## 2026-12-27 — Phone fixes (branch `mobile-fixes`)
 
 - What Luka found on his phone: the title "BACHOSWEB" lost its B to the next line, the header was too full, a tap next to the login window closed it, and a weak password got three messages at once.
-- The title is now measured instead of counting its letters (`useTitleWidth()` in `App.jsx`), because W is much wider than I. Long names break only between words.
+- The title is now measured instead of counting its letters (`TitleRuler` in `App.jsx`), because W is much wider than I. Long names break only between words.
 - On phones the header shows only the page name, the user name and "Log out". The dots on the site buttons say the rest.
 - Windows close only with × or Escape. One password message at a time (`PASSWORD_MESSAGES` in `accounts/serializers.py`). 144 tests.
+- PR #24 merged, but on Luka's iPhone the title was cut off ("BACHOSW"). Most likely it was measured with the replacement font, and iPhone browsers didn't report when our wider font arrived. Reproduced in Chrome by delaying the font and blocking that message.
+- Fixed on branch `title-fix-iphone`: an invisible copy of the title is watched with a ResizeObserver, so any change of its width counts.
+- Learned: phone size in Chrome on a PC is not an iPhone. Normally all iPhone browsers use Apple's WebKit, so test there too.

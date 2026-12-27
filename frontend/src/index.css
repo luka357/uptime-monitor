@@ -17,6 +17,7 @@
   font: 16px/1.5 var(--sans);
   background: var(--bg);
   color: var(--ink);
+  -webkit-text-size-adjust: 100%; /* iPhones: don't enlarge text when the phone is turned sideways */
 }
 *,
 ::before,

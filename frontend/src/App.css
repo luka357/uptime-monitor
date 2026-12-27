@@ -168,8 +168,23 @@ h2 {
   -webkit-text-stroke: max(1.5px, 0.014em) var(--state);
   transition: -webkit-text-stroke-color 0.4s;
 }
-h2 .sr-only {
+/* The invisible copy that App.jsx measures (TitleRuler). It takes no room on the page. */
+.ruler {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-size: 100px;
+  white-space: nowrap;
   font-kerning: none; /* the visible letters are separate boxes, so they have no kerning either */
+}
+.ruler > span {
+  display: block;
+  width: max-content;
+}
+.ruler > span > span {
+  display: block;
 }
 /* Next to a very long name, the state keeps a readable size. */
 .title-state {

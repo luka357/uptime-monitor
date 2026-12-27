@@ -63,37 +63,33 @@ function RangeToggle({ value, onChange }) {
 
 // Measures the title, so its size can be chosen to fit the screen (see h2 in App.css).
 // Letters have different widths (W is much wider than I), so counting them isn't enough.
-function useTitleWidth(text) {
-  const title = useRef(null)
+// This is an invisible copy of the title at a fixed size of 100px. The first box is as wide as the
+// longest line, the second as the longest word. The browser tells us whenever a box changes its
+// width: another site, or our font arriving after the page.
+function TitleRuler({ lines }) {
+  const longestLine = useRef(null)
+  const longestWord = useRef(null)
 
   useLayoutEffect(() => {
-    const element = title.current
-    function measure() {
-      const range = document.createRange()
-      let line = 0
-      let word = 0
-      // The hidden text for screen readers has the final width; the visible letters are still moving.
-      for (const { firstChild: node } of element.querySelectorAll('.sr-only')) {
-        const fontSize = parseFloat(getComputedStyle(node.parentElement).fontSize)
-        const width = (from, to) => {
-          range.setStart(node, from)
-          range.setEnd(node, to)
-          return range.getBoundingClientRect().width / fontSize // in "em": the same at every size
-        }
-        line = Math.max(line, width(0, node.length))
-        for (const match of node.data.matchAll(/\S+/g)) {
-          word = Math.max(word, width(match.index, match.index + match[0].length))
-        }
-      }
-      element.style.setProperty('--line-width', line)
-      element.style.setProperty('--word-width', word)
-    }
-    measure()
-    document.fonts.addEventListener('loadingdone', measure) // our font arrives later and is wider
-    return () => document.fonts.removeEventListener('loadingdone', measure)
-  }, [text])
+    const line = longestLine.current
+    const word = longestWord.current
+    const title = line.closest('h2')
+    const observer = new ResizeObserver(() => {
+      // Divided by the 100px: how many times its own font size the text is wide.
+      title.style.setProperty('--line-width', line.offsetWidth / 100)
+      title.style.setProperty('--word-width', word.offsetWidth / 100)
+    })
+    observer.observe(line)
+    observer.observe(word)
+    return () => observer.disconnect()
+  }, [])
 
-  return title
+  return (
+    <span className="ruler" aria-hidden="true">
+      <span ref={longestLine}>{lines.map((line, i) => <span key={i}>{line}</span>)}</span>
+      <span ref={longestWord}>{lines.join(' ').split(/\s+/).map((word, i) => <span key={i}>{word}</span>)}</span>
+    </span>
+  )
 }
 
 // One line of the giant title. Every letter rises into place a moment after the one before it.
@@ -122,12 +118,12 @@ function TitleLine({ text, className }) {
 function Hero({ sites, site, getState, onSelect, now }) {
   const state = getState(site)
   const { latest } = site.status
-  const title = useTitleWidth(`${site.name} ${state.headline}`)
 
   return (
     <section className="hero" data-state={state.kind}>
       <div className="hero-title">
-        <h2 ref={title}>
+        <h2>
+          <TitleRuler lines={[site.name, state.headline]} />
           <TitleLine text={site.name} className="title-name" />
           <TitleLine text={state.headline} className="title-state" />
         </h2>
