@@ -25,8 +25,8 @@ export async function sendJson(url, data = {}, method = 'POST') {
   return answer
 }
 
-// Who is logged in: [user, setUser]. user is null until we know, then { username, github }:
-// username is null for nobody, github says if people can log in with GitHub.
+// Who is logged in: [user, setUser]. user is null until we know, then { username, github, github_connected }:
+// username is null for nobody, github says if people can log in with GitHub here.
 export function useUser() {
   const [user, setUser] = useState(null)
   useEffect(() => {

@@ -14,6 +14,7 @@ class LinkedAccount(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["provider", "provider_id"], name="one_user_per_linked_account"),
+            models.UniqueConstraint(fields=["provider", "user"], name="one_linked_account_per_provider"),
         ]
 
     def __str__(self):

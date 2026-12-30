@@ -7,17 +7,19 @@ const TEXTS = {
   signup: { title: 'Make an account', button: 'Sign up', question: 'Already have an account?', other: 'Log in' },
 }
 
-// Django sends people back from GitHub to our page with ?login=... when it didn't work.
-const LOGIN_PROBLEMS = {
+// Django sends people back from GitHub to our page with ?login=... when there is something to say.
+const LOGIN_RESULTS = {
+  connected: 'Done! From now on you can log in with GitHub too.',
+  taken: 'This GitHub account already has its own account here. To use it, log out and continue with GitHub.',
   cancelled: 'You cancelled the login at GitHub.',
   busy: 'Too many logins right now. Please try again in a few minutes.',
   failed: "The login with GitHub didn't work. Please try again.",
 }
 
 // Read once, when the page opens. Only our own sentences are shown, never text from the address.
-const loginProblem = new URLSearchParams(window.location.search).get('login')
-if (loginProblem !== null) window.history.replaceState(null, '', window.location.pathname) // a reload shows it no more
-const firstError = Object.hasOwn(LOGIN_PROBLEMS, loginProblem ?? '') ? LOGIN_PROBLEMS[loginProblem] : null
+const loginResult = new URLSearchParams(window.location.search).get('login')
+if (loginResult !== null) window.history.replaceState(null, '', window.location.pathname) // a reload shows it no more
+const firstMessage = Object.hasOwn(LOGIN_RESULTS, loginResult ?? '') ? LOGIN_RESULTS[loginResult] : null
 
 // The password field with an eye button that shows or hides what is typed.
 function PasswordInput(props) {
@@ -38,6 +40,47 @@ function PasswordInput(props) {
         </svg>
       </button>
     </div>
+  )
+}
+
+function GithubLogo() {
+  return (
+    <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+    </svg>
+  )
+}
+
+// The window behind the user's name: connect GitHub to this account.
+function UserDialog({ user, message, onClose }) {
+  const [error, setError] = useState(null)
+  const [isSending, setIsSending] = useState(false)
+
+  async function connect() {
+    setIsSending(true)
+    setError(null)
+    try {
+      const { url } = await sendJson('/api/auth/github/connect/')
+      window.location.assign(url) // leave our page and go to GitHub
+    } catch (err) {
+      setError(err.answer?.detail ?? "Can't reach the server. Please try again.")
+      setIsSending(false)
+    }
+  }
+
+  return (
+    <Dialog title={user.username} onClose={onClose}>
+      {message && <p role="status">{message}</p>}
+      {user.github_connected ? (
+        <p className="connected muted"><GithubLogo /> GitHub is connected</p>
+      ) : (
+        <>
+          <p className="muted">Connect GitHub, and you can log in to this account without your password.</p>
+          <button className="provider" disabled={isSending} onClick={connect}><GithubLogo /> Connect GitHub</button>
+        </>
+      )}
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </Dialog>
   )
 }
 
@@ -90,9 +133,7 @@ function AccountDialog({ hasGithub, error, onDone, onClose }) {
             <p className="or muted">or</p>
             {/* A link, not a button: the browser really leaves our page and goes to GitHub. */}
             <a className="provider" href="/api/auth/github/">
-              <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true">
-                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
-              </svg>
+              <GithubLogo />
               Continue with GitHub
             </a>
           </>
@@ -110,9 +151,14 @@ function AccountDialog({ hasGithub, error, onDone, onClose }) {
 
 // In the page header: "Log in", or the user's name and "Log out".
 export default function Account({ user, onChange }) {
-  const [problem, setProblem] = useState(firstError) // what went wrong at GitHub, until the window is closed
-  const [isOpen, setIsOpen] = useState(firstError !== null)
+  const [message, setMessage] = useState(firstMessage) // what happened at GitHub, until the window is closed
+  const [isOpen, setIsOpen] = useState(firstMessage !== null)
   const [error, setError] = useState(false)
+
+  function close() {
+    setIsOpen(false)
+    setMessage(null)
+  }
 
   async function logOut() {
     try {
@@ -129,15 +175,20 @@ export default function Account({ user, onChange }) {
     <div className="account-head mono">
       {user.username ? (
         <>
-          <span className="account-name" title={user.username}>{user.username}</span>
+          {user.github || user.github_connected ? (
+            <button className="link account-name" title="Your account" onClick={() => setIsOpen(true)}>{user.username}</button>
+          ) : (
+            <span className="account-name" title={user.username}>{user.username}</span>
+          )}
           <button className="link" onClick={logOut}>{error ? 'Try again' : 'Log out'}</button>
         </>
       ) : (
         <button className="link" onClick={() => setIsOpen(true)}>Log in</button>
       )}
+      {isOpen && user.username && <UserDialog user={user} message={message} onClose={close} />}
       {isOpen && !user.username && (
-        <AccountDialog hasGithub={user.github} error={problem}
-          onClose={() => { setIsOpen(false); setProblem(null) }} onDone={(newUser) => { setIsOpen(false); onChange(newUser) }} />
+        <AccountDialog hasGithub={user.github} error={message}
+          onClose={close} onDone={(newUser) => { close(); onChange(newUser) }} />
       )}
     </div>
   )
