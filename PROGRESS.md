@@ -189,3 +189,9 @@
 - PR #24 merged, but on Luka's iPhone the title was cut off ("BACHOSW"). Most likely it was measured with the replacement font, and iPhone browsers didn't report when our wider font arrived. Reproduced in Chrome by delaying the font and blocking that message.
 - Fixed on branch `title-fix-iphone`: an invisible copy of the title is watched with a ResizeObserver, so any change of its width counts.
 - Learned: phone size in Chrome on a PC is not an iPhone. Normally all iPhone browsers use Apple's WebKit, so test there too.
+- PR #25 merged. Luka hasn't said yet if BACHOSWEB fits on his iPhone.
+
+## 2026-12-30 — The ring follows the hand (branch `ring-direction`)
+
+- Luka's find on his PC: turn the ring left, flick right, let go, and it rolled on to the left and hurried back. The code mixed the new speed with the old one.
+- Now only the last 80 ms in one direction count, pressing holds the ring still, and it comes back more calmly (`MAX_HOME_SPEED` in `coreScene.js`).

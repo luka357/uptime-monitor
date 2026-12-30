@@ -37,6 +37,7 @@ const BIRTH_SECONDS = 2.8 // a new check: a beam of light that settles into its 
 // The ring turns when you drag it: it rolls on after you let go, then comes back until "now" is in front.
 const ROLL_FRICTION = 1.6 // higher = it stops sooner
 const HOME_SPEED = 2.2 // how quickly it comes back
+const MAX_HOME_SPEED = 1.6 // radians per second: from the far side it comes back calmly too
 const SWAY = 0.16 // without a visitor it turns gently left and right by this angle (radians). 0 = off
 const SWAY_SECONDS = 14 // once left, right and back
 
@@ -232,10 +233,13 @@ export function createCoreScene(container, labels, still) {
   const labelPoint = new Vector3()
   let mouseOnPage = false
   let spin = 0 // the angle of the ring; 0 = "now" is in front
-  let spinSpeed = 0 // radians per second
+  let spinSpeed = 0 // rolling on after a drag, in radians per second
+  let homeSpeed = 0 // coming back, in radians per second
   let sinceDrag = 100 // seconds since the visitor let go
   let swayTime = 0
-  let drag = null // while a finger or the mouse holds the ring: { id, startX, startY, x, isTurning }
+  // While a finger or the mouse holds the ring: { id, startX, startY, x, time, isTurning, path }.
+  // path: the last moments in one direction, as { spin, time }. It gives the speed after letting go.
+  let drag = null
 
   // The status is different from the one on screen: start the animation from the old to the new one.
   function startChange(state) {
@@ -361,15 +365,19 @@ export function createCoreScene(container, labels, still) {
   // Turn the ring: by hand, then rolling on, then softly back home.
   function turnRing(dt, alive, unroll) {
     swayTime += dt * alive // without a signal it stands still
-    if (drag?.isTurning) return
-    sinceDrag += dt
-    spin += spinSpeed * dt
-    spinSpeed *= Math.exp(-ROLL_FRICTION * dt)
-    // Forget full turns: they look the same as none, but scrolling down would unwind them all at once.
-    spin -= Math.round(spin / (2 * Math.PI)) * 2 * Math.PI
-    const home = SWAY * Math.sin((swayTime / SWAY_SECONDS) * 2 * Math.PI)
-    const isArriving = birth < 1 // a new check: come back quickly, so the visitor sees it
-    spin = damp(spin, home, isArriving ? 6 : HOME_SPEED * smoothstep(sinceDrag, 0.5, 2.5), dt)
+    if (!drag) {
+      sinceDrag += dt
+      spin += spinSpeed * dt
+      spinSpeed *= Math.exp(-ROLL_FRICTION * dt)
+      // Forget full turns: they look the same as none, but scrolling down would unwind them all at once.
+      spin -= Math.round(spin / (2 * Math.PI)) * 2 * Math.PI
+      const home = SWAY * Math.sin((swayTime / SWAY_SECONDS) * 2 * Math.PI)
+      // A new check: come back quickly, so the visitor sees it. Otherwise calmly, and speed up softly.
+      const isArriving = birth < 1
+      const wanted = (home - spin) * (isArriving ? 6 : HOME_SPEED * smoothstep(sinceDrag, 0.5, 2.5))
+      homeSpeed = isArriving ? wanted : damp(homeSpeed, clamp(wanted, -MAX_HOME_SPEED, MAX_HOME_SPEED), 7, dt)
+      spin += homeSpeed * dt
+    }
     barUniforms.uSpin.value = spin * (1 - smoothstep(unroll, 0, 0.5)) // the flat chart isn't turned
   }
 
@@ -505,7 +513,8 @@ export function createCoreScene(container, labels, still) {
   }
   function onDragStart(event) {
     if (drag || event.button !== 0 || !isOnRing(event)) return
-    drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, time: event.timeStamp, isTurning: false }
+    drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, time: event.timeStamp, isTurning: false, path: [] }
+    spinSpeed = homeSpeed = 0 // a hand on the ring stops it
   }
   function onDragMove(event) {
     if (event.pointerId !== drag?.id) return
@@ -518,18 +527,24 @@ export function createCoreScene(container, labels, still) {
     }
     // The front of the ring follows the finger, and the front moves left when the angle grows.
     const step = -(event.clientX - drag.x) / ringOnScreen().radius
-    const seconds = Math.max(0.001, (event.timeStamp - drag.time) / 1000)
+    if (step === 0) return
+    const { path } = drag
+    // The other direction: forget the way before it, or the ring would roll on the wrong way.
+    if (path.length > 1 && step * (path.at(-1).spin - path.at(-2).spin) < 0) path.splice(0, path.length - 1)
+    if (path.length === 0) path.push({ spin, time: drag.time })
     spin += step
-    spinSpeed = clamp(lerp(spinSpeed, step / seconds, 0.4), -9, 9) // a mix with the last speed: less jumpy
-    barUniforms.uSpin.value = spin
+    path.push({ spin, time: event.timeStamp })
+    while (path.length > 2 && event.timeStamp - path[0].time > 80) path.shift() // only the last moments count
     drag.x = event.clientX
     drag.time = event.timeStamp
   }
   function onDragEnd(event) {
     if (event.pointerId !== drag?.id) return
-    if (drag.isTurning) {
-      sinceDrag = 0
-      if (event.timeStamp - drag.time > 100) spinSpeed = 0 // held still before letting go: don't roll on
+    sinceDrag = 0
+    // Roll on as fast as the hand moved. Held still before letting go: don't roll on.
+    if (drag.path.length > 1 && event.timeStamp - drag.time < 100) {
+      const [first, last] = [drag.path[0], drag.path.at(-1)]
+      spinSpeed = clamp((last.spin - first.spin) / Math.max(0.016, (last.time - first.time) / 1000), -9, 9)
     }
     drag = null
     document.body.style.cursor = ''
