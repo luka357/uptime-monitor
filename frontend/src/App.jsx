@@ -246,7 +246,7 @@ export default function App() {
         <h1>Uptime Monitor</h1>
         {sites.length > 0 && <p className="mono summary">{summaryText(sites.map((s) => getState(s).kind))}</p>}
         <p className="mono clock">{new Date(now).toISOString().slice(11, 19)} UTC</p>
-        <Account user={user} onChange={(newUser) => { setUser(newUser); setSelectedId(null); reload() }} />
+        <Account user={user} onChange={(newUser) => { setUser({ ...user, ...newUser }); setSelectedId(null); reload() }} />
       </header>
 
       <main data-state={pageState} aria-busy={data !== null && data.days !== days && !error}>

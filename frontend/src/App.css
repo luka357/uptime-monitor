@@ -749,6 +749,31 @@ h3 {
   opacity: 0.6;
   cursor: default;
 }
+.or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 48px;
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+  text-decoration: none;
+}
+.provider:hover {
+  border-color: var(--ink);
+}
 .close {
   position: absolute;
   top: 14px;

@@ -195,3 +195,14 @@
 
 - Luka's find on his PC: turn the ring left, flick right, let go, and it rolled on to the left and hurried back. The code mixed the new speed with the old one.
 - Now only the last 80 ms in one direction count, pressing holds the ring still, and it comes back more calmly (`MAX_HOME_SPEED` in `coreScene.js`).
+- PR #26 merged. Luka tested it on his PC: works.
+
+## 2026-12-30 — Log in with GitHub (branch `github-login`)
+
+- Written by hand in `accounts/github.py` instead of using `django-allauth`: we need only a small part of it, and Luka can explain every step.
+- The visitor goes to GitHub and comes back with a code that works once. Django swaps it for a token, asks "who is this?" and forgets the token. We save only GitHub's number for the account (`LinkedAccount`), because names can change.
+- Protection: `state` (only the browser that started can finish), PKCE (a stolen code is worth nothing), and a GitHub name never opens an existing account with the same name.
+- 32 new tests, 176 in total.
+- GitHub's form changed: "Authorization callback URL" is now called "Redirect URI". Wildcard matching stays off.
+- For the live page: a second OAuth app, and its ID and secret in Render's settings of `uptime-monitor-api`. Without them the button doesn't show.
+- Tried with the real GitHub on Luka's PC: works. His question: why are my sites gone? They belong to another user (Test1). Next: connect GitHub to an account you already have.

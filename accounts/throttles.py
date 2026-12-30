@@ -26,3 +26,10 @@ class SignupThrottle(SimpleRateThrottle):
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": "everybody"}
+
+
+class GithubThrottle(SignupThrottle):
+    """Every login with GitHub makes our server wait for GitHub, so not too many at once."""
+
+    scope = "github"
+    rate = "30/min"

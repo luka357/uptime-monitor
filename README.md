@@ -14,7 +14,7 @@ Checks websites every 12 minutes, records if they are up and how fast they answe
 
 - **The sphere is the site's state.** It beats when the site is up (faster for a faster site), breaks into red pieces when it is down, and goes grey and still when no check has arrived for 30 minutes.
 - **The ring is the site's checks.** The height of a bar is the response time, and red means failed. You can turn the ring, and scrolling unrolls it into the chart.
-- **Sign up and add up to 3 websites of your own.** Only you can see them.
+- **Sign up, or log in with GitHub, and add up to 3 websites of your own.** Only you can see them.
 - 24 hours, 7 days or 30 days, with uptime, response times and outages.
 - The numbers also work without 3D support, and visitors who turned motion off get a still picture.
 
@@ -100,6 +100,7 @@ Settings come from environment variables, which are read from `.env` on your own
 
 - `RUN_CHECKS_TOKEN`: the token for `POST /api/run-checks/`
 - `DISCORD_WEBHOOK_URL`: where alerts are sent
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`: for "Continue with GitHub" (`.env.example` explains how to get them)
 
 ### Or run the backend with Docker
 
@@ -117,7 +118,7 @@ Run the backend tests with `.venv\Scripts\python -m pytest`.
 ## Not done yet
 
 - Alerts for users: only the public example sites send Discord alerts for now.
-- Logging in with GitHub or Google, and a way to reset a forgotten password.
+- Logging in with Google, and a way to reset a forgotten password.
 - Automated tests for the frontend. It is linted and built on every push, but tested by hand.
 - Checks from more than one place, to tell a slow site from a slow connection.
 

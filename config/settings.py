@@ -36,6 +36,9 @@ DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 # 'a.com, b.com' -> ['a.com', 'b.com']
 ALLOWED_HOSTS = [host.strip() for host in os.environ.get('ALLOWED_HOSTS', '').split(',') if host.strip()]
 
+# The address visitors see in their browser. Locally that is Vite, which passes /api/... on to us.
+PAGE_URL = 'http://localhost:5173'
+
 # Render sets RENDER and RENDER_EXTERNAL_HOSTNAME by itself, so this part runs only online.
 if os.environ.get('RENDER'):
     ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
@@ -46,7 +49,12 @@ if os.environ.get('RENDER'):
     CSRF_COOKIE_SECURE = True
     # Visitors use the page's address, and Render passes /api/... on to us (see render.yaml).
     # Django must know that forms from there are ours.
-    CSRF_TRUSTED_ORIGINS = ['https://uptime-monitor-m0yv.onrender.com']
+    PAGE_URL = 'https://uptime-monitor-m0yv.onrender.com'
+    CSRF_TRUSTED_ORIGINS = [PAGE_URL]
+
+# Optional: without these there is no "Continue with GitHub" button (see accounts/github.py).
+GITHUB_CLIENT_ID = os.environ.get('GITHUB_CLIENT_ID', '')
+GITHUB_CLIENT_SECRET = os.environ.get('GITHUB_CLIENT_SECRET', '')
 
 
 # Application definition
