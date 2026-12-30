@@ -3,6 +3,9 @@
 1. start:    we send the visitor to GitHub, with a random "state".
 2. callback: GitHub sends them back with a code that works once. We swap the code for a token,
              ask GitHub "who is this?", log them in, and forget the token.
+
+Users who are logged in can also connect GitHub to their account. It goes the same way, but the callback
+saves the connection instead of logging in.
 """
 
 import base64
@@ -22,6 +25,9 @@ from django.shortcuts import redirect
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from .models import LinkedAccount
 from .throttles import GithubThrottle, SignupThrottle
@@ -39,7 +45,7 @@ NAME_LENGTH = 30  # the same as in SignupSerializer
 
 
 class LoginProblem(Exception):
-    """The login stops here. The word goes to the page, which has a sentence for it (Account.jsx)."""
+    """It stops here. The word goes to the page, which has a sentence for it (Account.jsx)."""
 
 
 def is_ready():
@@ -51,8 +57,8 @@ def callback_url():
     return f"{settings.PAGE_URL}{COOKIE_PATH}callback/"
 
 
-def back_to_page(problem=None):
-    response = redirect(f"{settings.PAGE_URL}/" + (f"?login={problem}" if problem else ""))
+def back_to_page(result=None):
+    response = redirect(f"{settings.PAGE_URL}/" + (f"?login={result}" if result else ""))
     response.delete_cookie(COOKIE, path=COOKIE_PATH)  # every try needs a new state
     return response
 
@@ -63,22 +69,47 @@ def start(request):
     """GET /api/auth/github/: send the visitor to GitHub."""
     if not is_ready():
         return back_to_page("failed")
+    url, cookie = prepare()
+    return remember(redirect(url), cookie)
+
+
+@never_cache
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def connect(request):
+    """POST /api/auth/github/connect/: the address where a logged-in user connects their GitHub account.
+
+    POST, so Django checks the CSRF token. With a simple link, another website could start this
+    and connect the attacker's GitHub account: then the attacker could log in as our user.
+    """
+    if not is_ready():
+        return Response({"detail": "GitHub is not set up here."}, status=503)
+    url, cookie = prepare(connect_to=request.user.pk)
+    return remember(Response({"url": url}), cookie)
+
+
+def prepare(connect_to=""):
+    """The address at GitHub, and what this browser has to remember until it comes back."""
     # state: only the browser that started here can finish here.
     # verifier (PKCE): GitHub gets only its hash now. A stolen code is worth nothing without the original.
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     # We ask for no "scope": then GitHub shows us only what is public anyway.
-    response = redirect(f"{AUTHORIZE_URL}?" + urlencode({
+    url = f"{AUTHORIZE_URL}?" + urlencode({
         "client_id": settings.GITHUB_CLIENT_ID,
         "redirect_uri": callback_url(),
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
-    }))
+    })
+    return url, f"{state} {verifier} {connect_to}"
+
+
+def remember(response, cookie):
     # Signed: nobody can change it. A cookie instead of a session, so a visit doesn't write to the database.
     response.set_signed_cookie(
-        COOKIE, f"{state} {verifier}", max_age=COOKIE_SECONDS, path=COOKIE_PATH,
+        COOKIE, cookie, max_age=COOKIE_SECONDS, path=COOKIE_PATH,
         httponly=True, samesite="Lax", secure=settings.SESSION_COOKIE_SECURE,
     )
     return response
@@ -89,7 +120,7 @@ def start(request):
 def callback(request):
     """GET /api/auth/github/callback/: GitHub sent the visitor back."""
     try:
-        verifier = check_state(request)
+        verifier, connect_to = check_state(request)
         if request.GET.get("error") == "access_denied":
             raise LoginProblem("cancelled")
         code = request.GET.get("code")
@@ -98,6 +129,9 @@ def callback(request):
         if not GithubThrottle().allow_request(request, None):
             raise LoginProblem("busy")
         github_id, github_name = ask_github(code, verifier)
+        if connect_to:
+            connect_account(request.user, connect_to, github_id)
+            return back_to_page("connected")
         user = find_or_create_user(request, github_id, github_name)
         if not user.is_active:  # blocked in the admin
             raise LoginProblem("failed")
@@ -108,15 +142,15 @@ def callback(request):
 
 
 def check_state(request):
-    """The state from GitHub must be the one in this browser's cookie. Returns the verifier."""
+    """The state from GitHub must be the one in this browser's cookie. Returns the verifier and connect_to."""
     try:
         cookie = request.get_signed_cookie(COOKIE, max_age=COOKIE_SECONDS)
     except (KeyError, signing.BadSignature):  # no cookie, a changed one, or too old
         raise LoginProblem("failed")
-    state, verifier = cookie.split(" ")
+    state, verifier, connect_to = cookie.split(" ")
     if not constant_time_compare(state, request.GET.get("state", "")):
         raise LoginProblem("failed")
-    return verifier
+    return verifier, connect_to
 
 
 def ask_github(code, verifier):
@@ -145,6 +179,22 @@ def ask_github(code, verifier):
         # Only the kind of error: the details could contain something secret.
         logger.error("GitHub login failed: %s", type(error).__name__)
         raise LoginProblem("failed")
+
+
+def connect_account(user, connect_to, github_id):
+    # Still the user who clicked the button? They could have logged out in another tab.
+    if str(user.pk) != connect_to:
+        raise LoginProblem("failed")
+    account = {"provider": "github", "provider_id": str(github_id)}
+    if LinkedAccount.objects.filter(user=user, **account).exists():
+        return  # connected before
+    try:
+        with transaction.atomic():
+            LinkedAccount.objects.create(user=user, **account)
+    except IntegrityError:
+        # The database allows every GitHub account only once, and every user only one.
+        is_taken = LinkedAccount.objects.filter(**account).exists()
+        raise LoginProblem("taken" if is_taken else "failed")
 
 
 def find_or_create_user(request, github_id, github_name):

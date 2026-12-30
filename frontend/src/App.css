@@ -774,6 +774,11 @@ h3 {
 .provider:hover {
   border-color: var(--ink);
 }
+.connected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .close {
   position: absolute;
   top: 14px;

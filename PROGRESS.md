@@ -206,3 +206,13 @@
 - GitHub's form changed: "Authorization callback URL" is now called "Redirect URI". Wildcard matching stays off.
 - For the live page: a second OAuth app, and its ID and secret in Render's settings of `uptime-monitor-api`. Without them the button doesn't show.
 - Tried with the real GitHub on Luka's PC: works. His question: why are my sites gone? They belong to another user (Test1). Next: connect GitHub to an account you already have.
+- PR #27 opened for the login.
+
+## 2026-12-30 — Connect GitHub (branch `connect-github`)
+
+- A user with a password clicks their name and connects GitHub. After that, both ways open the same account.
+- Starting it needs a POST with the CSRF token. With a simple link, another website could connect the attacker's GitHub to our user's account.
+- The callback checks that the same user is still logged in. A GitHub account that already belongs to another user is never moved.
+- 8 new tests, 184 in total.
+- On the live page: connect first, then log in with GitHub. The other way round, GitHub makes its own account and can't be connected any more.
+- Idea for later: draw the ball at most 60 times a second. On a 120 Hz monitor it probably works twice as hard as needed.

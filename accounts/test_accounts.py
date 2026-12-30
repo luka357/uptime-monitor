@@ -10,6 +10,7 @@ PASSWORD = "blue-river-42"
 def fresh_limits(settings):
     """The limits count in the cache, so empty it before every test."""
     cache.clear()
+    settings.GITHUB_CLIENT_ID = ""  # not the ones from .env
     # Real password hashing is slow on purpose. Tests don't need that.
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
@@ -48,7 +49,7 @@ def test_signup_makes_an_account_and_logs_in(browser):
     response = post(browser, "signup", username="guja", password=PASSWORD)
 
     assert response.status_code == 201
-    assert response.json() == {"username": "guja"}  # and nothing about the password
+    assert response.json() == {"username": "guja", "github": False, "github_connected": False}  # nothing about the password
     assert who(browser) == "guja"
 
 

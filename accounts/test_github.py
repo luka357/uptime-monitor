@@ -266,3 +266,101 @@ def test_logging_in_with_a_password_is_impossible_for_github_users(client, db, g
     for password in ["", "None", "!"]:
         client.post("/api/auth/login/", {"username": "guja", "password": password})
         assert who(client) is None
+
+
+# --- Connect GitHub to an account with a password ---
+
+
+@pytest.fixture
+def test1(db):
+    return User.objects.create_user("Test1", password="blue-river-42")
+
+
+@pytest.fixture
+def test1_browser(test1):
+    browser = Client(enforce_csrf_checks=True)
+    browser.force_login(test1)
+    return browser
+
+
+def ask_to_connect(browser):
+    browser.get("/api/auth/me/")
+    return browser.post("/api/auth/github/connect/", headers={"X-CSRFToken": browser.cookies["csrftoken"].value})
+
+
+def connect(browser):
+    response = ask_to_connect(browser)
+    assert response.status_code == 200
+    return come_back(browser, code="the-code", state=parse_qs(urlsplit(response.json()["url"]).query)["state"][0])
+
+
+def is_connected(browser):
+    return browser.get("/api/auth/me/").json()["github_connected"]
+
+
+def test_after_connecting_github_opens_the_same_account(test1, test1_browser, github):
+    assert not is_connected(test1_browser)
+
+    assert connect(test1_browser)["Location"] == "https://page.example/?login=connected"
+
+    assert is_connected(test1_browser)
+    other_browser = Client()
+    log_in(other_browser)
+    assert who(other_browser) == "Test1"
+    assert User.objects.count() == 1
+    test1.refresh_from_db()
+    assert test1.check_password("blue-river-42")  # the password still works too
+
+
+def test_connecting_twice_is_no_problem(test1_browser, github):
+    connect(test1_browser)
+
+    assert connect(test1_browser)["Location"] == "https://page.example/?login=connected"
+    assert LinkedAccount.objects.count() == 1
+
+
+def test_github_account_of_another_user_is_not_moved(test1_browser, github):
+    log_in(Client())  # makes the user "guja"
+
+    assert connect(test1_browser)["Location"] == "https://page.example/?login=taken"
+    assert not is_connected(test1_browser)
+    assert LinkedAccount.objects.get().user.username == "guja"
+
+
+def test_only_one_github_account_per_user(test1_browser, github):
+    connect(test1_browser)
+    github.person = {"id": 999, "login": "somebody"}
+
+    assert connect(test1_browser)["Location"] == "https://page.example/?login=failed"
+    assert LinkedAccount.objects.get().provider_id == "583231"
+
+
+def test_connect_needs_a_login(client, db, github):
+    assert ask_to_connect(client).status_code == 403
+
+
+def test_another_website_can_not_start_connecting(test1_browser, github):
+    """Without our CSRF token. A GET, like from a link, doesn't work either."""
+    assert test1_browser.post("/api/auth/github/connect/").status_code == 403
+    assert test1_browser.get("/api/auth/github/connect/").status_code == 405
+
+
+def test_logged_in_as_somebody_else_when_coming_back(test1_browser, github):
+    url = ask_to_connect(test1_browser).json()["url"]
+    test1_browser.force_login(User.objects.create_user("nino"))
+
+    response = come_back(test1_browser, code="the-code", state=parse_qs(urlsplit(url).query)["state"][0])
+
+    assert response["Location"] == "https://page.example/?login=failed"
+    assert not LinkedAccount.objects.exists()
+
+
+def test_logged_out_when_coming_back(test1_browser, github):
+    url = ask_to_connect(test1_browser).json()["url"]
+    del test1_browser.cookies["sessionid"]
+
+    response = come_back(test1_browser, code="the-code", state=parse_qs(urlsplit(url).query)["state"][0])
+
+    assert response["Location"] == "https://page.example/?login=failed"
+    assert who(test1_browser) is None
+    assert not LinkedAccount.objects.exists()

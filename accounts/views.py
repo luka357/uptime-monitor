@@ -15,7 +15,12 @@ from .throttles import LoginThrottle, SignupThrottle
 
 def user_response(user, code=status.HTTP_200_OK):
     """What the page may know about a user. Nobody logged in: the name is null."""
-    return Response({"username": user.username if user.is_authenticated else None}, status=code)
+    is_user = user.is_authenticated
+    return Response({
+        "username": user.username if is_user else None,
+        "github": github.is_ready(),  # can people log in with GitHub here?
+        "github_connected": is_user and user.linked_accounts.filter(provider="github").exists(),
+    }, status=code)
 
 
 def check_csrf(request):
@@ -30,10 +35,8 @@ def check_csrf(request):
 @ensure_csrf_cookie  # the page needs this cookie before it can send a form
 @api_view(["GET"])
 def me(request):
-    """GET /api/auth/me/: who is logged in, and can people log in with GitHub here?"""
-    response = user_response(request.user)
-    response.data["github"] = github.is_ready()
-    return response
+    """GET /api/auth/me/: who is logged in?"""
+    return user_response(request.user)
 
 
 @api_view(["POST"])

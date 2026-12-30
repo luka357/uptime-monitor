@@ -8,5 +8,6 @@ urlpatterns = [
     path("login/", views.login_view),
     path("logout/", views.logout_view),
     path("github/", github.start),
+    path("github/connect/", github.connect),
     path("github/callback/", github.callback),
 ]
