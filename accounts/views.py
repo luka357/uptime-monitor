@@ -8,6 +8,7 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
 
+from . import github
 from .serializers import LoginSerializer, SignupSerializer
 from .throttles import LoginThrottle, SignupThrottle
 
@@ -29,8 +30,10 @@ def check_csrf(request):
 @ensure_csrf_cookie  # the page needs this cookie before it can send a form
 @api_view(["GET"])
 def me(request):
-    """GET /api/auth/me/: who is logged in?"""
-    return user_response(request.user)
+    """GET /api/auth/me/: who is logged in, and can people log in with GitHub here?"""
+    response = user_response(request.user)
+    response.data["github"] = github.is_ready()
+    return response
 
 
 @api_view(["POST"])
