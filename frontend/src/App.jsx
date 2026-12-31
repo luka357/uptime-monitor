@@ -1,11 +1,13 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
+import { version } from '../package.json'
 import Account from './Account.jsx'
 import './App.css'
 import { formatAgo, formatDate, formatTime, formatUrl } from './format.js'
 import Heartbeat from './Heartbeat.jsx'
 import { DAY_MS, findOutages, historyStart } from './history.js'
 import { useDashboard, useNow, useRefresh, useUser } from './hooks.js'
-import MySites from './MySites.jsx'
+import { firstMessage } from './loginResult.js'
+import MySites, { AddDialog } from './MySites.jsx'
 import Numbers from './Numbers.jsx'
 import SiteList from './SiteList.jsx'
 
@@ -114,8 +116,22 @@ function TitleLine({ text, className }) {
   )
 }
 
+// For people without a site of their own: what this page is for, and the next step.
+function Welcome({ user, onSignup, onAdded }) {
+  const [isAdding, setIsAdding] = useState(false)
+  return (
+    <div className="welcome">
+      <p>{user.username ? 'Your account is ready.\nWhich website should we watch?' : 'Is your website up right now?\nWe check it every 12 minutes, for free.'}</p>
+      <button className="pill" onClick={() => (user.username ? setIsAdding(true) : onSignup())}>
+        {user.username ? 'Add your website' : 'Watch your own website'}
+      </button>
+      {isAdding && <AddDialog onClose={() => setIsAdding(false)} onDone={(site) => { setIsAdding(false); onAdded(site) }} />}
+    </div>
+  )
+}
+
 // The first screen: the selected site's name and state, giant, next to the 3D core.
-function Hero({ sites, site, getState, onSelect, now }) {
+function Hero({ sites, site, getState, onSelect, now, welcome }) {
   const state = getState(site)
   const { latest } = site.status
 
@@ -133,6 +149,7 @@ function Hero({ sites, site, getState, onSelect, now }) {
           {latest?.is_up && <span>answered in {latest.response_time_ms} ms</span>}
           {latest?.error && <span className="state">{latest.error}</span>}
         </p>
+        {welcome}
       </div>
 
       {sites.length > 1 && (
@@ -208,6 +225,7 @@ export default function App() {
   const [changes, setChanges] = useState(0) // goes up after log in, log out, add and delete: load again
   const { data, error } = useDashboard(days, `${refresh} ${changes}`)
   const [user, setUser] = useUser()
+  const [accountOpen, setAccountOpen] = useState(firstMessage ? 'login' : null) // see Account.jsx
   const now = useNow(1000) // re-render every second so "checked X ago" counts up
 
   const sites = data?.sites ?? []
@@ -230,8 +248,14 @@ export default function App() {
     window.scrollTo({ top: 0 }) // smooth or instant is decided in App.css
   }
 
-  const mySites = user?.username && (
-    <MySites sites={sites} onDeleted={reload} onAdded={(site) => { reload(); selectAndShow(site.id) }} />
+  function onAdded(site) {
+    reload()
+    selectAndShow(site.id)
+  }
+
+  const mySites = user?.username && <MySites sites={sites} onDeleted={reload} onAdded={onAdded} />
+  const welcome = user && !sites.some((s) => s.is_mine) && (
+    <Welcome user={user} onSignup={() => setAccountOpen('signup')} onAdded={onAdded} />
   )
 
   return (
@@ -243,10 +267,10 @@ export default function App() {
       )}
 
       <header className="page-head" data-state={pageState}>
-        <h1>Uptime Monitor</h1>
+        <h1>Uptime Monitor <small className="mono">v{version}</small></h1>
         {sites.length > 0 && <p className="mono summary">{summaryText(sites.map((s) => getState(s).kind))}</p>}
         <p className="mono clock">{new Date(now).toISOString().slice(11, 19)} UTC</p>
-        <Account user={user} onChange={(newUser) => { setUser({ ...user, ...newUser }); setSelectedId(null); reload() }} />
+        <Account user={user} open={accountOpen} setOpen={setAccountOpen} onChange={(newUser) => { setUser({ ...user, ...newUser }); setSelectedId(null); reload() }} />
       </header>
 
       <main data-state={pageState} aria-busy={data !== null && data.days !== days && !error}>
@@ -260,7 +284,7 @@ export default function App() {
 
         {selected && (
           <>
-            <Hero sites={sites} site={selected} getState={getState} onSelect={setSelectedId} now={now} />
+            <Hero sites={sites} site={selected} getState={getState} onSelect={setSelectedId} now={now} welcome={welcome} />
             <section className="timeline">
               <div className="section-head">
                 <h3>Response time {isNewSite ? 'so far' : `in the ${range.text}`}</h3>

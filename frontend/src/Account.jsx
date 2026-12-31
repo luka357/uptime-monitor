@@ -1,25 +1,12 @@
 import { useState } from 'react'
 import Dialog, { FieldError } from './Dialog.jsx'
 import { sendJson } from './hooks.js'
+import { firstMessage } from './loginResult.js'
 
 const TEXTS = {
   login: { title: 'Log in', button: 'Log in', question: 'No account yet?', other: 'Sign up' },
   signup: { title: 'Make an account', button: 'Sign up', question: 'Already have an account?', other: 'Log in' },
 }
-
-// Django sends people back from GitHub to our page with ?login=... when there is something to say.
-const LOGIN_RESULTS = {
-  connected: 'Done! From now on you can log in with GitHub too.',
-  taken: 'This GitHub account already has its own account here. To use it, log out and continue with GitHub.',
-  cancelled: 'You cancelled the login at GitHub.',
-  busy: 'Too many logins right now. Please try again in a few minutes.',
-  failed: "The login with GitHub didn't work. Please try again.",
-}
-
-// Read once, when the page opens. Only our own sentences are shown, never text from the address.
-const loginResult = new URLSearchParams(window.location.search).get('login')
-if (loginResult !== null) window.history.replaceState(null, '', window.location.pathname) // a reload shows it no more
-const firstMessage = Object.hasOwn(LOGIN_RESULTS, loginResult ?? '') ? LOGIN_RESULTS[loginResult] : null
 
 // The password field with an eye button that shows or hides what is typed.
 function PasswordInput(props) {
@@ -85,8 +72,8 @@ function UserDialog({ user, message, onClose }) {
 }
 
 // The window with the form for logging in or signing up.
-function AccountDialog({ hasGithub, error, onDone, onClose }) {
-  const [mode, setMode] = useState('login')
+function AccountDialog({ firstMode, hasGithub, error, onDone, onClose }) {
+  const [mode, setMode] = useState(firstMode) // 'login' or 'signup'
   const [errors, setErrors] = useState(error ? { detail: error } : {}) // { username: [...], password: [...], detail: '...' }
   const [isSending, setIsSending] = useState(false)
   const texts = TEXTS[mode]
@@ -150,13 +137,13 @@ function AccountDialog({ hasGithub, error, onDone, onClose }) {
 }
 
 // In the page header: "Log in", or the user's name and "Log out".
-export default function Account({ user, onChange }) {
+// open: null = no window, 'login' or 'signup' = the window with that form.
+export default function Account({ user, onChange, open, setOpen }) {
   const [message, setMessage] = useState(firstMessage) // what happened at GitHub, until the window is closed
-  const [isOpen, setIsOpen] = useState(firstMessage !== null)
   const [error, setError] = useState(false)
 
   function close() {
-    setIsOpen(false)
+    setOpen(null)
     setMessage(null)
   }
 
@@ -176,18 +163,18 @@ export default function Account({ user, onChange }) {
       {user.username ? (
         <>
           {user.github || user.github_connected ? (
-            <button className="link account-name" title="Your account" onClick={() => setIsOpen(true)}>{user.username}</button>
+            <button className="link account-name" title="Your account" onClick={() => setOpen('login')}>{user.username}</button>
           ) : (
             <span className="account-name" title={user.username}>{user.username}</span>
           )}
           <button className="link" onClick={logOut}>{error ? 'Try again' : 'Log out'}</button>
         </>
       ) : (
-        <button className="link" onClick={() => setIsOpen(true)}>Log in</button>
+        <button className="link" onClick={() => setOpen('login')}>Log in</button>
       )}
-      {isOpen && user.username && <UserDialog user={user} message={message} onClose={close} />}
-      {isOpen && !user.username && (
-        <AccountDialog hasGithub={user.github} error={message}
+      {open && user.username && <UserDialog user={user} message={message} onClose={close} />}
+      {open && !user.username && (
+        <AccountDialog firstMode={open} hasGithub={user.github} error={message}
           onClose={close} onDone={(newUser) => { close(); onChange(newUser) }} />
       )}
     </div>

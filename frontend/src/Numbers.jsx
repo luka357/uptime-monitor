@@ -74,7 +74,7 @@ export default function Numbers({ site, rangeText, loadedAt }) {
         <h3>Average response</h3>
         <p className="big">{formatMs(average)}</p>
         <p className="explain">
-          {latest?.is_up && average !== null && `The last check took ${latest.response_time_ms} ms, ${compareWithUsual(latest.response_time_ms, average)}.`}
+          {latest?.is_up && average !== null && `The last check took ${latest.response_time_ms}\u00a0ms, ${compareWithUsual(latest.response_time_ms, average)}.`}
           {latest && !latest.is_up && <b className="down">The last check got no good answer.</b>}
           {!latest && 'No checks yet.'}
         </p>
