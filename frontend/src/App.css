@@ -118,6 +118,11 @@ h1 {
   font-size: 16px;
   font-weight: 600;
 }
+h1 small {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--muted);
+}
 .clock {
   color: var(--muted);
 }
@@ -134,6 +139,7 @@ h1 {
   touch-action: pan-y pinch-zoom; /* sideways swipes turn the 3D ring instead of moving the page */
   display: flex;
   flex-direction: column;
+  gap: 24px; /* at least this much, also on a phone held sideways */
   min-height: 100svh;
   padding: 84px var(--gutter) 28px;
 }
@@ -209,6 +215,22 @@ h2 {
 }
 .hero-sub a {
   color: var(--ink);
+}
+/* For people without a site of their own */
+.welcome {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-top: 26px;
+}
+.welcome p {
+  white-space: pre-line; /* the text has its own line break */
+}
+.welcome .pill {
+  border-color: var(--up);
+  background: var(--up);
+  color: var(--bg);
+  font-weight: 600;
 }
 /* Site buttons and the 24h / 7d / 30d buttons */
 .switcher,
@@ -298,6 +320,7 @@ h3 {
     }
   }
   .hero-sub,
+  .welcome,
   .switcher {
     animation: fade-in 0.8s 0.6s both;
   }
@@ -606,6 +629,9 @@ h3 {
   }
   .page-head .mono {
     font-size: 12px;
+  }
+  .hero-title {
+    margin-bottom: 0;
   }
   .site {
     grid-template-columns: 10px minmax(0, 1fr) auto;

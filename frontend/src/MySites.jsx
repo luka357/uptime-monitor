@@ -11,7 +11,7 @@ function fullAddress(text) {
   return address === '' || address.includes('://') ? address : `https://${address}`
 }
 
-function AddDialog({ onDone, onClose }) {
+export function AddDialog({ onDone, onClose }) {
   const [errors, setErrors] = useState({}) // { name: [...], url: [...], detail: '...' }
   const [isSending, setIsSending] = useState(false)
 

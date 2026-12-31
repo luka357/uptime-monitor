@@ -216,3 +216,12 @@
 - 8 new tests, 184 in total.
 - On the live page: connect first, then log in with GitHub. The other way round, GitHub makes its own account and can't be connected any more.
 - Idea for later: draw the ball at most 60 times a second. On a 120 Hz monitor it probably works twice as hard as needed.
+- PR #28 merged. The GitHub keys are in Render, and Luka connected GitHub to Test1 on the live page: works.
+
+## 2026-12-31 — Ready to share (branch `ready-to-share`)
+
+- Tested the whole page like a new visitor. The biggest problem was no bug: nothing said what the page is for. Now people without a site of their own see one sentence and a button, before and after signing up.
+- Links to the page show a card with a picture in chats and on LinkedIn (`og:` tags in `index.html`, picture in `public/preview.jpg`, 1200 x 630, made from the real 3D scene).
+- The header shows the version from `package.json`. This is 1.0.0.
+- Small fixes: space above the site buttons on a phone held sideways, and "1514 ms" stays on one line.
+- Idea for later: add sites from your GitHub projects. It needs no extra permission for public ones, but most projects have no website address.
