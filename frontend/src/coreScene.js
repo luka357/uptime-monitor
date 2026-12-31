@@ -458,7 +458,10 @@ export function createCoreScene(container, labels, still) {
       size = Math.min(0.78, (view.width * world) / 5.6, space / 2.95)
       homeY = (view.height / 2 - top) * world - 1.35 * size - (space - 2.95 * size) / 2
     }
-    const homeX = narrow ? 0 : view.width * world * 0.21
+    // Wide screens: as far right as the ring fits (it reaches 2.55 times size to the side), so the title
+    // has room. On very wide screens not further than this, or it would be too far from the title.
+    const gutter = Math.max(16, view.width * 0.05) * world
+    const homeX = narrow ? 0 : Math.min(view.width * world * 0.27, (view.width * world) / 2 - gutter - 2.55 * size)
     const scrolled = still ? 0 : window.scrollY * world
 
     heart.position.set(homeX, homeY + scrolled * 0.55, -7 * unroll)
@@ -470,8 +473,7 @@ export function createCoreScene(container, labels, still) {
     // The ring: from its place around the core to exactly behind the chart (measured in pixels above).
     const flat = { x: 0, y: 0 }
     if (chart) {
-      const gutter = Math.max(16, view.width * 0.05)
-      const length = (view.width - gutter) * world
+      const length = view.width * world - gutter
       flat.x = length / 2 - (view.width / 2) * world
       flat.y = (view.height / 2 - (chart.bottom - CHART_BOTTOM)) * world
       bar.uFlatLength.value = length
