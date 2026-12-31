@@ -226,4 +226,4 @@
 - Small fixes: space above the site buttons on a phone held sideways, and "1514 ms" stays on one line.
 - Idea for later: add sites from your GitHub projects. It needs no extra permission for public ones, but most projects have no website address.
 - The title no longer covers the ball on wide screens: the ball stands as far right as its ring fits, and the title is a little smaller.
-- New link banner: the ball with its columns, without text (the 3D scene is real, the checks in the picture are example data).
+- New link banner: the ball with its columns and only the name; the question "Is your website up right now?" is the title under it (the 3D scene is real, the checks in the picture are example data).
