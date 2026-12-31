@@ -221,9 +221,10 @@
 ## 2026-12-31 — Ready to share (branch `ready-to-share`)
 
 - Tested the whole page like a new visitor. The biggest problem was no bug: nothing said what the page is for. Now people without a site of their own see one sentence and a button, before and after signing up.
-- Links to the page show a card with a picture in chats and on LinkedIn (`og:` tags in `index.html`, picture in `public/preview.jpg`, 1200 x 630, made from the real 3D scene).
+- Links to the page show a card with a picture in chats and on LinkedIn (`og:` tags in `index.html`, picture in `public/preview-2.jpg`, 1200 x 630, made from the real 3D scene).
 - The header shows the version from `package.json`. This is 1.0.0.
 - Small fixes: space above the site buttons on a phone held sideways, and "1514 ms" stays on one line.
 - Idea for later: add sites from your GitHub projects. It needs no extra permission for public ones, but most projects have no website address.
 - The title no longer covers the ball on wide screens: the ball stands as far right as its ring fits, and the title is a little smaller.
 - New link banner: the ball with its columns and only the name; the question "Is your website up right now?" is the title under it (the 3D scene is real, the checks in the picture are example data).
+- LinkedIn kept showing the old banner: it remembers a picture by its address. A new picture needs a new file name (`preview-2.jpg`).
