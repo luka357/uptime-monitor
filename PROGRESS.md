@@ -225,3 +225,4 @@
 - The header shows the version from `package.json`. This is 1.0.0.
 - Small fixes: space above the site buttons on a phone held sideways, and "1514 ms" stays on one line.
 - Idea for later: add sites from your GitHub projects. It needs no extra permission for public ones, but most projects have no website address.
+- The title no longer covers the ball on wide screens: the ball stands as far right as its ring fits, and the title is a little smaller.
