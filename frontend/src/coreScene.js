@@ -41,6 +41,11 @@ const MAX_HOME_SPEED = 1.6 // radians per second: from the far side it comes bac
 const SWAY = 0.16 // without a visitor it turns gently left and right by this angle (radians). 0 = off
 const SWAY_SECONDS = 14 // once left, right and back
 
+// At rest "now" is in front. On wide screens the ring stands on the right, so we see it a little from its
+// left side, and "now" would look far right. One opening further, it is in front of the core again.
+const NARROW = 820 // pixels; below this the core is above the title, in the middle
+const REST_ANGLE_WIDE = Math.PI * 2 - RING_SWEEP
+
 const MAX_PIXELS = 6_000_000 // per picture; more gets slow on ordinary graphics cards
 
 export const BAR_COUNT = 168
@@ -137,6 +142,7 @@ export function createCoreScene(container, labels, still) {
   const scene = new Scene()
   const camera = new PerspectiveCamera(CAMERA_ANGLE, 1, 0.1, 60)
   camera.position.z = CAMERA_DISTANCE
+  camera.updateMatrixWorld() // the labels need it before the first picture, which is the only one without motion
 
   const colors = { up: cssColor('--up'), down: cssColor('--down'), unknown: cssColor('--unknown') }
   // Light adds up where things overlap, like real glow.
@@ -232,7 +238,7 @@ export function createCoreScene(container, labels, still) {
   const hit = new Vector3()
   const labelPoint = new Vector3()
   let mouseOnPage = false
-  let spin = 0 // the angle of the ring; 0 = "now" is in front
+  let spin = 0 // the angle of the ring; it rests at restAngle()
   let spinSpeed = 0 // rolling on after a drag, in radians per second
   let homeSpeed = 0 // coming back, in radians per second
   let sinceDrag = 100 // seconds since the visitor let go
@@ -313,6 +319,7 @@ export function createCoreScene(container, labels, still) {
     renderer.setSize(view.width, view.height)
     camera.aspect = view.width / view.height
     camera.updateProjectionMatrix()
+    if (!kind) spin = restAngle() // the first picture already shows the ring at rest
     if (kind && isReady) draw(0) // resizing empties the canvas: draw again at once, or it blinks
   }
 
@@ -362,16 +369,19 @@ export function createCoreScene(container, labels, still) {
     return Math.hypot((event.clientX - x) / (radius * 1.2), (event.clientY - y) / (radius * 0.75)) < 1
   }
 
+  const restAngle = () => (view.width < NARROW ? 0 : REST_ANGLE_WIDE)
+
   // Turn the ring: by hand, then rolling on, then softly back home.
   function turnRing(dt, alive, unroll) {
+    if (still) spin = restAngle()
     swayTime += dt * alive // without a signal it stands still
-    if (!drag) {
+    if (!still && !drag) {
       sinceDrag += dt
       spin += spinSpeed * dt
       spinSpeed *= Math.exp(-ROLL_FRICTION * dt)
       // Forget full turns: they look the same as none, but scrolling down would unwind them all at once.
       spin -= Math.round(spin / (2 * Math.PI)) * 2 * Math.PI
-      const home = SWAY * Math.sin((swayTime / SWAY_SECONDS) * 2 * Math.PI)
+      const home = restAngle() + SWAY * Math.sin((swayTime / SWAY_SECONDS) * 2 * Math.PI)
       // A new check: come back quickly, so the visitor sees it. Otherwise calmly, and speed up softly.
       const isArriving = birth < 1
       const wanted = (home - spin) * (isArriving ? 6 : HOME_SPEED * smoothstep(sinceDrag, 0.5, 2.5))
@@ -445,7 +455,7 @@ export function createCoreScene(container, labels, still) {
     tilt.y = damp(tilt.y, mouse.y, 3, dt)
 
     // Wide screens: the core sits to the right of the title. Narrow screens: above it.
-    const narrow = view.width < 820
+    const narrow = view.width < NARROW
     let size = Math.min(1.12, (view.width * world) / 10.5)
     let homeY = view.height * world * 0.07
     if (narrow) {
@@ -479,7 +489,7 @@ export function createCoreScene(container, labels, still) {
       bar.uFlatLength.value = length
       bar.uFlatHeight.value = (chart.height - CHART_BOTTOM - CHART_TOP) * world
     }
-    if (!still) turnRing(dt, alive, unroll)
+    turnRing(dt, alive, unroll)
     const rest = 1 - unroll
     const ringSize = lerp(size, 1, unroll)
     ring.position.set(lerp(homeX, flat.x, unroll), lerp(homeY + scrolled * 0.55 - 0.3 * size, flat.y, unroll), 0)
