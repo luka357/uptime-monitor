@@ -458,10 +458,10 @@ export function createCoreScene(container, labels, still) {
       size = Math.min(0.78, (view.width * world) / 5.6, space / 2.95)
       homeY = (view.height / 2 - top) * world - 1.35 * size - (space - 2.95 * size) / 2
     }
-    // Wide screens: as far right as the ring fits (it reaches 2.55 times size to the side), so the title
-    // has room. On very wide screens not further than this, or it would be too far from the title.
+    // Wide screens: right of the title, but not close to the edge: the empty space on both sides of the ring
+    // should look equal. The ring reaches 2.55 times size to the side and always stays inside the gutter.
     const gutter = Math.max(16, view.width * 0.05) * world
-    const homeX = narrow ? 0 : Math.min(view.width * world * 0.27, (view.width * world) / 2 - gutter - 2.55 * size)
+    const homeX = narrow ? 0 : Math.min(view.width * world * 0.225, (view.width * world) / 2 - gutter - 2.55 * size)
     const scrolled = still ? 0 : window.scrollY * world
 
     heart.position.set(homeX, homeY + scrolled * 0.55, -7 * unroll)
