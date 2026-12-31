@@ -42,9 +42,9 @@ const SWAY = 0.16 // without a visitor it turns gently left and right by this an
 const SWAY_SECONDS = 14 // once left, right and back
 
 // At rest "now" is in front. On wide screens the ring stands on the right, so we see it a little from its
-// left side, and "now" would look far right. One opening further, it is in front of the core again.
+// left side, and "now" would look far right. Turned this much further, it is in front of the core again.
 const NARROW = 820 // pixels; below this the core is above the title, in the middle
-const REST_ANGLE_WIDE = Math.PI * 2 - RING_SWEEP
+const REST_ANGLE_WIDE = MathUtils.degToRad(22) // higher = "now" is further left
 
 const MAX_PIXELS = 6_000_000 // per picture; more gets slow on ordinary graphics cards
 
