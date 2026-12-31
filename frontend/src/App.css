@@ -149,8 +149,8 @@ h1 small {
 h2 {
   /* App.jsx measures the widest line and the widest word. As big as fits on one line, but at least
      --smallest: then the line breaks between words. A very long word gets smaller, so it never breaks.
-     52vw keeps the title left of the core. */
-  --space: 52vw;
+     46vw keeps the title left of the core. */
+  --space: 46vw;
   --biggest: min(11vw, 25svh);
   --smallest: 30px;
   font-size: min(
